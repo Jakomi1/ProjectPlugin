@@ -2,7 +2,9 @@ package de.jakomi1.project.scoreboard;
 
 import de.jakomi1.project.Manager;
 import de.jakomi1.project.ProjectServer;
-import net.minecraft.network.chat.Component;
+import io.papermc.paper.adventure.PaperAdventure;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket;
 import net.minecraft.network.protocol.game.ClientboundSetObjectivePacket;
 import net.minecraft.network.protocol.game.ClientboundSetScorePacket;
@@ -27,6 +29,10 @@ public final class ScoreboardManager implements Manager {
 
     private final Map<UUID, Integer> values = new ConcurrentHashMap<>();
     private final Set<UUID> initializedViewers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, PlayerScoreEntry> scoreEntries = new ConcurrentHashMap<>();
+
+    private record PlayerScoreEntry(int score, Component display) {
+    }
 
     private String objectiveName = "project_tab";
 
@@ -119,6 +125,45 @@ public final class ScoreboardManager implements Manager {
         return value != null ? value : 0;
     }
 
+    /**
+     * Setzt eine individuelle Scoreboard-Zeile fuer einen Spieler in der Tab-
+     * Anzeige. Das Score bestimmt die Position, der Component die Anzeige.
+     */
+    public ScoreboardManager setPlayerScore(Player player, int score, Component displayName) {
+        if (player == null) return this;
+
+        scoreEntries.put(player.getUniqueId(), new PlayerScoreEntry(score, displayName));
+
+        // Die Zeile gehoert dem Zielspieler (Score-Holder = Spielername).
+        // Jeder Viewer bekommt dieselbe Zeile; die Anzeige darf niemals aus
+        // dem Namen des Viewers gebaut werden.
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            sendScoreLine(viewer, player.getName(), score, displayName);
+        }
+
+        return this;
+    }
+
+    /**
+     * Entfernt die Scoreboard-Zeile eines Spielers aus der Tab-Anzeige.
+     */
+    public ScoreboardManager removePlayerScore(Player player) {
+        if (player == null) return this;
+
+        scoreEntries.remove(player.getUniqueId());
+        sendScoreToAllViewers(player, 0);
+        return this;
+    }
+
+    /**
+     * Liefert die zuletzt gesetzte Scoreboard-Zeile eines Spielers.
+     */
+    public int getPlayerScore(Player player) {
+        if (player == null) return 0;
+        PlayerScoreEntry entry = scoreEntries.get(player.getUniqueId());
+        return entry == null ? 0 : entry.score();
+    }
+
     public void resetAll() {
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             var connection = ((CraftPlayer) viewer).getHandle().connection;
@@ -127,6 +172,7 @@ public final class ScoreboardManager implements Manager {
             }
         }
         initializedViewers.clear();
+        scoreEntries.clear();
     }
 
     public void clearViewer(Player viewer) {
@@ -154,22 +200,64 @@ public final class ScoreboardManager implements Manager {
                 );
             }
         }
+
+        // Individuelle Zeilen zuletzt senden, damit sie eine eventuell
+        // vorhandene reine Tab-Nummer desselben Holders ueberschreiben.
+        for (Map.Entry<UUID, PlayerScoreEntry> entry : scoreEntries.entrySet()) {
+            Player target = Bukkit.getPlayer(entry.getKey());
+            if (target == null || !target.isOnline()) continue;
+
+            PlayerScoreEntry scoreEntry = entry.getValue();
+            sendScoreLine(viewer, target.getName(), scoreEntry.score(), scoreEntry.display());
+        }
     }
 
     private void sendScoreToAllViewers(Player target, int number) {
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            sendObjectiveIfNeeded(viewer);
-
-            ((CraftPlayer) viewer).getHandle().connection.send(
-                    new ClientboundSetScorePacket(
-                            target.getName(),
-                            objectiveName,
-                            number,
-                            Optional.empty(),
-                            Optional.empty()
-                    )
-            );
+            sendScoreLine(viewer, target.getName(), number, null);
         }
+    }
+
+    /**
+     * Sendet eine einzelne Scoreboard-Zeile an einen Tab-Viewer. Der Holder
+     * ist der Spieler, dem die Zeile gehoert; der Viewer ist nur der Empfaenger.
+     */
+    private void sendScoreLine(Player viewer, String holder, int score, Component displayName) {
+        if (viewer == null || !viewer.isOnline() || holder == null) return;
+
+        sendObjectiveIfNeeded(viewer);
+
+        var connection = ((CraftPlayer) viewer).getHandle().connection;
+        if (connection == null) return;
+
+        Optional<net.minecraft.network.chat.Component> display = Optional.empty();
+        if (displayName != null) {
+            net.minecraft.network.chat.Component component = toVanilla(displayName, "");
+            if (component != null) {
+                display = Optional.of(component);
+            }
+        }
+
+        connection.send(new ClientboundSetScorePacket(
+                holder,
+                objectiveName,
+                score,
+                display,
+                Optional.empty()
+        ));
+    }
+
+    /**
+     * Wandelt einen Adventure-Component in den NMS-Typ um, den die
+     * Scoreboard-Pakete erwarten. Der Fallback greift nur, wenn Paper keine
+     * Konvertierung liefert.
+     */
+    private net.minecraft.network.chat.Component toVanilla(Component component, String fallback) {
+        Object nms = PaperAdventure.asVanilla(component);
+        if (nms instanceof net.minecraft.network.chat.Component converted) {
+            return converted;
+        }
+        return net.minecraft.network.chat.Component.literal(fallback == null ? "" : fallback);
     }
 
     private void sendObjectiveIfNeeded(Player viewer) {
@@ -191,7 +279,7 @@ public final class ScoreboardManager implements Manager {
         this.templateObjective = scoreboard.addObjective(
                 objectiveName,
                 ObjectiveCriteria.DUMMY,
-                Component.literal("Tab"),
+                toVanilla(Component.text("Tab", NamedTextColor.GRAY), "Tab"),
                 ObjectiveCriteria.RenderType.INTEGER,
                 false,
                 null

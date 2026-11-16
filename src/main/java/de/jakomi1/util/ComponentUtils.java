@@ -1120,11 +1120,12 @@ public final class ComponentUtils {
     }
 
     public static String getEnchantmentsPrefix() {
-        return "<bold>>> Verzauberungen <<</bold>";
+        return "<bold><gray>>> Verzauberungen <<</bold>";
     }
 
     public static String getSingleEnchantmentPrefix() {
-        return "<bold>>> Verzauberung <<</bold>";
+        // Die Singular-Vorrichtung ist grau, nicht Weiss.
+        return "<bold><gray>>> Verzauberung <<</bold>";
     }
 
     public static String getUpgradePrefix() {
@@ -1135,7 +1136,7 @@ public final class ComponentUtils {
         return "<bold>>> Modifikationen <<</bold>";
     }
 
-    public static String getManualEnchantmentsPrefix() {
-        return "<bold>>> Zusätzliche Verzauberungen <<</bold>";
+    public static String getModificationPrefix() {
+        return "<bold>>> Modifikation <<</bold>";
     }
 }

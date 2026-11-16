@@ -29,5 +29,6 @@ public final class TabNumberListener extends EventListener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         manager.clearViewer(event.getPlayer());
+        manager.removePlayerScore(event.getPlayer());
     }
 }
