@@ -565,7 +565,7 @@ public final class ComponentUtils {
                 aggregated.addAll(parseMarkupLinesNoAbility(before, defaultTextColor, colorTagDefault));
             }
 
-            aggregated.addAll(parseMarkupLinesNoAbility(getSingleAbilityPrefix(), defaultTextColor, colorTagDefault));
+            aggregated.addAll(parseMarkupLinesNoAbility("<bold>>> Spezielle Fähigkeit <<</bold>", defaultTextColor, colorTagDefault));
             remaining = remaining.substring(idx + token.length());
         }
 
@@ -1111,32 +1111,5 @@ public final class ComponentUtils {
         }
     }
 
-    public static String getSingleAbilityPrefix() {
-        return "<bold>>> Spezielle Fähigkeit <<</bold>";
-    }
 
-    public static String getAbilitiesPrefix() {
-        return "<bold>>> Spezielle Fähigkeiten <<</bold>";
-    }
-
-    public static String getEnchantmentsPrefix() {
-        return "<bold><gray>>> Verzauberungen <<</bold>";
-    }
-
-    public static String getSingleEnchantmentPrefix() {
-        // Die Singular-Vorrichtung ist grau, nicht Weiss.
-        return "<bold><gray>>> Verzauberung <<</bold>";
-    }
-
-    public static String getUpgradePrefix() {
-        return "<bold>>> Verbesserungskosten <<</bold>";
-    }
-
-    public static String getModificationsPrefix() {
-        return "<bold>>> Modifikationen <<</bold>";
-    }
-
-    public static String getModificationPrefix() {
-        return "<bold>>> Modifikation <<</bold>";
-    }
 }
