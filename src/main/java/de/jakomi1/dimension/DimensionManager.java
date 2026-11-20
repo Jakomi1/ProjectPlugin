@@ -633,7 +633,11 @@ public final class DimensionManager implements Manager {
 
     private static Environment environmentFor(DimensionDefinition dimension) {
         if (dimension.ultrawarm()) return Environment.NETHER;
-        if (dimension.hasEnderDragonFight()) return Environment.THE_END;
+        // Ein Custom-End-Type darf den Drachenkampf deaktivieren und trotzdem
+        // als End-Welt erkannt werden (Skybox "end").
+        if (dimension.hasEnderDragonFight() || "end".equals(dimension.skybox())) {
+            return Environment.THE_END;
+        }
         return Environment.NORMAL;
     }
 

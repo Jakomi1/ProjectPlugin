@@ -214,6 +214,12 @@ public final class DimensionDatapack {
         attributes.addProperty("minecraft:gameplay/can_start_raid", dimension.hasRaids());
         attributes.addProperty("minecraft:gameplay/nether_portal_spawns_piglin", dimension.natural());
 
+        // Projekt-spezifische Attribute zuletzt, damit sie die Standardwerte
+        // ueberschreiben koennen (z. B. End-Farben fuer einen Custom-Type).
+        for (Map.Entry<String, JsonElement> entry : dimension.attributes().entrySet()) {
+            attributes.add(entry.getKey(), entry.getValue());
+        }
+
         return attributes;
     }
 
@@ -271,13 +277,14 @@ public final class DimensionDatapack {
         settings.addProperty("lakes", dimension.flatLakes());
         settings.addProperty("features", dimension.flatFeatures());
 
-        if (!dimension.flatStructureOverrides().isEmpty()) {
-            JsonArray overrides = new JsonArray();
-            for (String structure : dimension.flatStructureOverrides()) {
-                overrides.add(structure);
-            }
-            settings.add("structure_overrides", overrides);
+        // Immer schreiben: Ein fehlendes Feld bedeutet in Minecraft "alle
+        // Structure Sets aktiv", eine leere Liste dagegen "keine Strukturen".
+        // Das alte CB2-Datapack hatte fuer alle Flachwelten bewusst [].
+        JsonArray overrides = new JsonArray();
+        for (String structure : dimension.flatStructureOverrides()) {
+            overrides.add(structure);
         }
+        settings.add("structure_overrides", overrides);
 
         return settings;
     }

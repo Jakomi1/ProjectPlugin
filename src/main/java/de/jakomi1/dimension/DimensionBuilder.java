@@ -1,10 +1,13 @@
 package de.jakomi1.dimension;
 
+import com.google.gson.JsonElement;
 import de.jakomi1.biome.BiomeDefinition;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class DimensionBuilder {
@@ -67,6 +70,7 @@ public final class DimensionBuilder {
     private int checkerboardScale = 2;
 
     private final Set<String> tags = new LinkedHashSet<>();
+    private final Map<String, JsonElement> attributes = new LinkedHashMap<>();
 
     private static final int LIGHT_CONSTANT = 1;
     private static final int LIGHT_UNIFORM = 2;
@@ -445,6 +449,19 @@ public final class DimensionBuilder {
         return tag(namespace + ":" + tag);
     }
 
+    /**
+     * Fuegt ein zusaetzliches Environment-Attribute hinzu. Damit koennen
+     * projektspezifische Werte (z. B. End-Farben oder Hintergrundmusik) in den
+     * generierten Dimension-Type geschrieben werden, ohne die Standardwerte
+     * des Builders zu aendern.
+     */
+    public DimensionBuilder attribute(String key, JsonElement value) {
+        if (key != null && value != null) {
+            attributes.put(key, value);
+        }
+        return this;
+    }
+
     public DimensionManager register() {
         if (manager == null) {
             throw new IllegalStateException(
@@ -628,6 +645,10 @@ public final class DimensionBuilder {
 
     Set<String> tags() {
         return tags;
+    }
+
+    Map<String, JsonElement> attributes() {
+        return attributes;
     }
 
     static final class FlatLayer {

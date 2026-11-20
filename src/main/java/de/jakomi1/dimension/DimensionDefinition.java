@@ -1,10 +1,13 @@
 package de.jakomi1.dimension;
 
+import com.google.gson.JsonElement;
 import de.jakomi1.biome.BiomeDefinition;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class DimensionDefinition {
@@ -57,6 +60,7 @@ public final class DimensionDefinition {
     private final int checkerboardScale;
 
     private final Set<String> tags;
+    private final Map<String, JsonElement> attributes;
 
     DimensionDefinition(DimensionBuilder builder) {
         this.namespace = builder.namespace();
@@ -107,6 +111,7 @@ public final class DimensionDefinition {
         this.checkerboardScale = builder.checkerboardScale();
 
         this.tags = new LinkedHashSet<>(builder.tags());
+        this.attributes = new LinkedHashMap<>(builder.attributes());
     }
 
     public String id() {
@@ -283,6 +288,10 @@ public final class DimensionDefinition {
 
     public Set<String> tags() {
         return tags;
+    }
+
+    public Map<String, JsonElement> attributes() {
+        return attributes;
     }
 
     @Override

@@ -28,6 +28,9 @@ public final class ComponentUtils {
 
     private static final Map<String, TextColor> COLOR_NAME_MAP = createColorNameMap();
 
+    /** Deutsche Anzeigenamen fuer Vanilla-Items ohne eigenen Custom-Displayname. */
+    private static final Map<Material, String> GERMAN_MATERIAL_NAMES = createGermanMaterialNames();
+
     private static final PlainTextComponentSerializer PLAIN =
             PlainTextComponentSerializer.plainText();
 
@@ -976,20 +979,18 @@ public final class ComponentUtils {
     }
 
     public static String getDisplayNameAsMarkup(ItemStack item) {
-        if (item == null || !item.hasItemMeta()) {
+        if (item == null || item.getType().isAir()) {
             return "";
         }
 
-        ItemMeta meta = item.getItemMeta();
-
-        if (meta == null) {
-            return "";
-        }
-
-        Component displayName = meta.displayName();
+        ItemMeta meta = item.hasItemMeta() ? item.getItemMeta() : null;
+        Component displayName = meta == null ? null : meta.displayName();
 
         if (displayName == null) {
-            return "";
+            displayName = Component.text(
+                    germanMaterialName(item.getType()),
+                    NamedTextColor.GRAY
+            );
         }
 
         return gradientComponentToMarkupString(displayName);
@@ -997,6 +998,90 @@ public final class ComponentUtils {
 
     private static int clamp(int value) {
         return Math.max(0, Math.min(255, value));
+    }
+
+    private static Map<Material, String> createGermanMaterialNames() {
+        Map<Material, String> names = new EnumMap<>(Material.class);
+
+        // Pflanzen & Saatgut
+        names.put(Material.WHEAT, "Weizen");
+        names.put(Material.WHEAT_SEEDS, "Weizensamen");
+        names.put(Material.CARROT, "Karotten");
+        names.put(Material.POTATO, "Kartoffeln");
+        names.put(Material.BEETROOT, "Rote Bete");
+        names.put(Material.BEETROOT_SEEDS, "Rotebetesamen");
+        names.put(Material.COCOA_BEANS, "Kakaobohnen");
+        names.put(Material.NETHER_WART, "Netherwarze");
+        names.put(Material.SUGAR_CANE, "Zuckerrohr");
+        names.put(Material.BAMBOO, "Bambus");
+        names.put(Material.MELON, "Melone");
+        names.put(Material.PUMPKIN, "Kürbis");
+
+        // Typische Zucht- und Drop-Items
+        names.put(Material.EGG, "Eier");
+        names.put(Material.APPLE, "Apfel");
+        names.put(Material.BREAD, "Brot");
+        names.put(Material.MILK_BUCKET, "Milcheimer");
+        names.put(Material.FEATHER, "Feder");
+        names.put(Material.LEATHER, "Leder");
+        names.put(Material.RABBIT_FOOT, "Hasenpfote");
+        names.put(Material.BONE, "Knochen");
+        names.put(Material.STRING, "Faden");
+        names.put(Material.SLIME_BALL, "Schleimkugel");
+        names.put(Material.BLAZE_ROD, "Lohenrute");
+        names.put(Material.ENDER_PEARL, "Enderperle");
+        names.put(Material.GUNPOWDER, "Schießpulver");
+        names.put(Material.NAUTILUS_SHELL, "Nautilus-Schale");
+        names.put(Material.PRISMARINE_SHARD, "Prismarin-Scherbe");
+        names.put(Material.HEART_OF_THE_SEA, "Herz des Meeres");
+
+        // Erze & Barren
+        names.put(Material.COAL, "Kohle");
+        names.put(Material.RAW_IRON, "Roh Eisen");
+        names.put(Material.IRON_INGOT, "Eisenbarren");
+        names.put(Material.RAW_COPPER, "Roh Kupfer");
+        names.put(Material.COPPER_INGOT, "Kupferbarren");
+        names.put(Material.RAW_GOLD, "Roh Gold");
+        names.put(Material.GOLD_INGOT, "Goldbarren");
+        names.put(Material.DIAMOND, "Diamant");
+        names.put(Material.EMERALD, "Smaragd");
+        names.put(Material.LAPIS_LAZULI, "Lapis Lazuli");
+        names.put(Material.REDSTONE, "Redstone");
+        names.put(Material.QUARTZ, "Quartz");
+        names.put(Material.NETHERITE_SCRAP, "Netherit-Schrott");
+        names.put(Material.AMETHYST_SHARD, "Amethyst-Scherbe");
+        names.put(Material.COBBLESTONE, "Bruchstein");
+        names.put(Material.STONE, "Stein");
+        names.put(Material.OAK_LOG, "Eichenstamm");
+        names.put(Material.SPRUCE_LOG, "Fichtenstamm");
+        names.put(Material.BIRCH_LOG, "Birkenstamm");
+        names.put(Material.JUNGLE_LOG, "Dschungelstamm");
+        names.put(Material.ACACIA_LOG, "Akazienstamm");
+        names.put(Material.DARK_OAK_LOG, "Dunkleichenstamm");
+        names.put(Material.MANGROVE_LOG, "Mangrovenstamm");
+        names.put(Material.CHERRY_LOG, "Kirschstamm");
+
+        return Collections.unmodifiableMap(names);
+    }
+
+    /**
+     * Liefert einen lesbaren deutschen Namen fuer ein Material, falls kein
+     * expliziter Custom-Displayname vorhanden ist. Unbekannte Materialien
+     * werden aus ihrem Enum-Namen humanisiert (z. B. {@code IRON_BLOCK} zu
+     * "Iron Block").
+     */
+    private static String germanMaterialName(Material material) {
+        String mapped = GERMAN_MATERIAL_NAMES.get(material);
+        if (mapped != null) return mapped;
+
+        String[] words = material.name().toLowerCase(Locale.ROOT).split("_");
+        StringBuilder builder = new StringBuilder();
+        for (String word : words) {
+            if (word.isEmpty()) continue;
+            if (builder.length() > 0) builder.append(' ');
+            builder.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return builder.toString();
     }
 
     private static Map<String, TextColor> createColorNameMap() {
