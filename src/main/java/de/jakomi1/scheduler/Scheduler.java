@@ -63,10 +63,13 @@ public final class Scheduler {
         return Math.max(ticks, 0L) * 50L;
     }
 
-    public void runAsync(Runnable runnable) {
-        if (!enabled()) return;
+    public Task runAsync(Runnable runnable) {
+        if (!enabled()) return Task.noop();
 
-        Bukkit.getAsyncScheduler().runNow(plugin, task -> runnable.run());
+        ScheduledTask asyncTask = Bukkit.getAsyncScheduler()
+                .runNow(plugin, task -> runnable.run());
+
+        return new Task(asyncTask);
     }
 
     public void runAsyncLater(Runnable runnable, long delayTicks) {
