@@ -23,12 +23,6 @@ import java.util.WeakHashMap;
 
 public interface CustomCommand extends CommandExecutor, TabCompleter, Registerable {
 
-    /**
-     * Merkt sich die tatsaechlich erzeugte Bukkit-{@link Command}-Instanz, damit
-     * ein erneutes Registrieren (etwa nach einem Reload) den alten Befehl
-     * zuverlaessig ersetzen kann. Bukkit ueberschreibt einen bereits
-     * registrierten Befehl nicht automatisch.
-     */
     Map<CustomCommand, Command> REGISTERED_COMMANDS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -50,16 +44,6 @@ public interface CustomCommand extends CommandExecutor, TabCompleter, Registerab
         return null;
     }
 
-    /**
-     * Ob der Sender diesen Befehl ausfuehren und damit auch sehen darf.
-     *
-     * <p>Standardmaessig entscheidet der {@link #permission()}-Knoten: ohne
-     * Permission ist der Befehl fuer alle sichtbar, mit Permission nur fuer
-     * Sender, die den Knoten besitzen. Paper blendet Befehle ohne Freigabe
-     * aus der Vervollstaendigung aus. Befehle mit rollenbasierter Freigabe
-     * koennen diese Methode ueberschreiben, damit die Sichtbarkeit exakt der
-     * tatsaechlichen Freigabe entspricht.
-     */
     default boolean canUse(@NotNull CommandSender sender) {
         String permission = permission();
 
@@ -109,8 +93,7 @@ public interface CustomCommand extends CommandExecutor, TabCompleter, Registerab
 
     @Override
     default void register(ProjectPlugin plugin) {
-        // Ein Reload registriert denselben Befehl erneut. Ohne vorheriges
-        // Entfernen bleibt in der CommandMap der alte Befehl stehen.
+        
         unregister(plugin);
 
         CommandMap commandMap = getCommandMap(plugin);
@@ -138,9 +121,6 @@ public interface CustomCommand extends CommandExecutor, TabCompleter, Registerab
             }
         }
 
-        // Bei einem Reload werden neue Command-Instanzen erzeugt. Die alte
-        // Registrierung ist ueber diese Instanz nicht mehr erreichbar, daher
-        // muss der Eintrag anhand des Plugin-Namespace entfernt werden.
         removeStaleRegistration(commandMap, plugin);
 
         Command dynamicCommand = getCommand(permission);
@@ -153,11 +133,6 @@ public interface CustomCommand extends CommandExecutor, TabCompleter, Registerab
         REGISTERED_COMMANDS.put(this, dynamicCommand);
     }
 
-    /**
-     * Entfernt eine noch in der CommandMap vorhandene Registrierung dieses
-     * Befehls, die von einer frueheren Plugin-Instanz (z.B. vor einem Reload)
-     * stammt. Bukkit ueberschreibt bereits registrierte Labels nicht.
-     */
     private void removeStaleRegistration(CommandMap commandMap, ProjectPlugin plugin) {
         Map<String, Command> knownCommands = commandMap.getKnownCommands();
 
@@ -177,15 +152,10 @@ public interface CustomCommand extends CommandExecutor, TabCompleter, Registerab
         try {
             knownCommands.values().removeIf(command -> command == previous);
         } catch (RuntimeException ignored) {
-            // Die CommandMap darf beim Herunterfahren nicht scheitern.
+            
         }
     }
 
-    /**
-     * Entfernt den zuletzt von {@link #register(ProjectPlugin)} angelegten
-     * Befehl wieder aus der CommandMap. Das ist wichtig, damit ein erneutes
-     * Aktivieren keine veraltete Instanz stehen laesst.
-     */
     default void unregister(ProjectPlugin plugin) {
         Command registered = REGISTERED_COMMANDS.remove(this);
 
@@ -204,12 +174,11 @@ public interface CustomCommand extends CommandExecutor, TabCompleter, Registerab
         Map<String, Command> knownCommands = commandMap.getKnownCommands();
 
         if (knownCommands != null) {
-            // Bukkit legt zusaetzlich den Schluessel "pluginname:befehl" an.
-            // Command#unregister entfernt nur Label und Aliase.
+            
             try {
                 knownCommands.values().removeIf(command -> command == registered);
             } catch (RuntimeException ignored) {
-                // Die CommandMap darf beim Herunterfahren nicht scheitern.
+                
             }
         }
     }

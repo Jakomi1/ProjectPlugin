@@ -1,10 +1,4 @@
-/*
- * EcseeCommand – Enderchest-Pendant zum InvseeCommand.
- * Basiert auf dem Port des Plugins "Invsee" (at.noahb.invsee, Autor: MCmitNoah,
- * GNU General Public License v3.0, GPL-3.0). Siehe LICENSE.md in diesem Repository.
- *
- * Erstellt von Jakomi1 (10.10.2026) für ProjectPlugin.
- */
+
 package de.jakomi1.project.ecsee;
 
 import de.jakomi1.command.CustomCommand;

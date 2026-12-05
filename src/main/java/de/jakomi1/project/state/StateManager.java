@@ -25,7 +25,6 @@ import java.util.function.Consumer;
 
 public final class StateManager {
 
-    /** Sekunden, die der Countdown vor dem Start laeuft. */
     public static final int START_COUNTDOWN_SECONDS = 10;
 
     private final ProjectServer server;
@@ -76,22 +75,12 @@ public final class StateManager {
         return settingsTable.getServerState();
     }
 
-    /**
-     * Laeuft der Server noch nicht, also vor dem Zustand
-     * {@link ServerState#STARTED}? Kurzel fuer Regeln, fuer die es keine
-     * State-Option gibt. Der Zustand wird nur abgefragt und nie gesetzt, die
-     * Sperre gilt damit fuer alle Einstellungen vor dem Start - STOPPED,
-     * OPEN und CLOSED - und faellt automatisch weg, sobald der Start-Countdown
-     * den Zustand STARTED gesetzt hat.
-     */
     public boolean beforeStart() {
         return currentState() != ServerState.STARTED;
     }
 
     public StateManager set(ServerState state) {
-        // Ein laufender Countdown darf einen absichtlichen Zustandswechsel
-        // nicht ueberrollen: wer den Server stoppt, will nicht Sekunden
-        // spaeter doch noch den Start durchlaufen sehen.
+        
         cancelStartCountdown();
 
         settingsTable.setServerState(state);
@@ -105,23 +94,10 @@ public final class StateManager {
         return this;
     }
 
-    /** Laeuft gerade ein Start-Countdown? */
     public boolean isStarting() {
         return starting.get();
     }
 
-    /**
-     * Startet den Countdown aus CrackedAttack: einmal pro Sekunde ein Countdown
-     * im Titel, danach wechselt der Server auf {@link ServerState#STARTED} -
-     * und erst damit greift die grosse Worldborder.
-     *
-     * <p>Die Border wird nicht weich eingeblendet, sondern am Ende des
-     * Countdowns gesetzt, genau wie bei CrackedAttack. Wer waehrenddessen
-     * {@code /csmp5 stop} oder {@code /csmp5 open} benutzt, bricht den
-     * Countdown ab.
-     *
-     * @return true wenn der Countdown tatsaechlich gestartet wurde
-     */
     public boolean startCountdown() {
         if (currentState() == ServerState.STARTED) return false;
         if (!starting.compareAndSet(false, true)) return false;
@@ -158,11 +134,6 @@ public final class StateManager {
         return true;
     }
 
-    /**
-     * Bricht einen laufenden Countdown ab.
-     *
-     * @return true wenn ein Countdown aktiv war
-     */
     public boolean cancelStartCountdown() {
         boolean wasStarting = starting.compareAndSet(true, false);
 
@@ -220,10 +191,6 @@ public final class StateManager {
         player.playSound(player, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
     }
 
-    /**
-     * Folia: Titel und Sounds laufen ueber den Scheduler des jeweiligen
-     * Spielers, nie ueber dessen Region-Thread hinweg.
-     */
     private void sendToOnlinePlayers(Consumer<Player> consumer) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             server.scheduler().runEntity(player, () -> consumer.accept(player));
@@ -301,13 +268,6 @@ public final class StateManager {
         return settings(currentState()).kickMessage();
     }
 
-    /**
-     * Bestimmt den Namen des Zustandsbefehls, der bei
-     * {@link ProjectServer#registerEverything()} registriert wird. Ohne
-     * gesetzten Namen (Vorgabe) gibt es keinen Befehl - das Projekt kann so
-     * selbst entscheiden, ob und unter welchem Namen {@code /start|stop|open}
-     * erreichbar ist.
-     */
     public StateManager command(String name) {
         this.commandName = name == null || name.isBlank() ? null : name;
         return this;
@@ -317,7 +277,6 @@ public final class StateManager {
         return commandName;
     }
 
-    /** Permission, die der Zustandsbefehl verlangt. Ohne Angabe die generierte. */
     public StateManager commandPermission(String permission) {
         this.commandPermission = permission == null || permission.isBlank() ? null : permission;
         return this;
@@ -349,7 +308,6 @@ public final class StateManager {
         return commandAliases;
     }
 
-    /** Registriert den konfigurierten Zustandsbefehl, sofern ein Name gesetzt ist. */
     public void registerCommand() {
         if (commandName == null) return;
 

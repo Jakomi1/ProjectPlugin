@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** {@code /banlist} - zeigt alle aktiven Bans. */
 public final class BanListCommand extends BetterBanCommand {
 
     public BanListCommand(BetterBanManager manager) {

@@ -14,14 +14,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Allgemeine Nachrichten-Hilfsklasse fuer alle ProjectPlugin-basierten Plugins.
- *
- * <p>Das Prefix und der Logger werden aus der aktuell laufenden
- * {@link ProjectPlugin}-Instanz bezogen. {@link ProjectPlugin#onEnable()}
- * initialisiert die Klasse automatisch, sodass Subplugins keine eigene
- * MessageUtils-Kopie mehr benoetigen.</p>
- */
 public final class MessageUtils {
 
     public static String playerSymbol = "\uD83D\uDC64";
@@ -97,11 +89,6 @@ public final class MessageUtils {
         player.sendMessage(message);
     }
 
-    /**
-     * Baut eine Nachricht mit klickbaren http(s)-Links. Der Text selbst wird
-     * als Klartext uebernommen und in Weiss gesetzt; Links erscheinen blau,
-     * unterstrichen und lassen sich direkt im Browser oeffnen.
-     */
     public static Component linkify(Component message) {
         return linkify(message == null
                 ? ""

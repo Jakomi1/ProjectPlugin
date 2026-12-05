@@ -38,11 +38,6 @@ public final class DimensionManager implements Manager {
     private final GlobalSettingsTable settingsTable;
     private final Map<String, DimensionDefinition> dimensions = new LinkedHashMap<>();
 
-    /**
-     * Gesperrte Dimensionen. Der Schluessel ist die kanonische ID, damit
-     * {@code minecraft:the_nether} und {@code the_nether} denselben Eintrag
-     * treffen.
-     */
     private final Set<String> disabled = ConcurrentHashMap.newKeySet();
 
     private String namespace = "project";
@@ -70,8 +65,6 @@ public final class DimensionManager implements Manager {
         if (enabled) return this;
         enabled = true;
 
-        // Sperrzustand zuerst laden, damit der Listener von Anfang an mit
-        // dem richtigen Zustand laeuft.
         disabled.addAll(settingsTable.getDisabledDimensions());
 
         accessListener.register(server.plugin());
@@ -99,13 +92,6 @@ public final class DimensionManager implements Manager {
         accessListener.unregister();
     }
 
-    /**
-     * Sperrt eine Dimension. Ab sofort kann niemand mehr hinein: Portale,
-     * Teleports, Respawns und End-Gateways werden abgewehrt, wer noch drin
-     * ist, wird zurueckgeholt.
-     *
-     * @return true wenn sich der Zustand geaendert hat
-     */
     public boolean disableDimension(String id) {
         String key = canonical(id);
         if (key == null) return false;
@@ -117,14 +103,6 @@ public final class DimensionManager implements Manager {
         return true;
     }
 
-    /**
-     * Hebt die Sperre wieder auf. Die Welt selbst wird nicht entladen - das
-     * waere ein Eingriff in laufende Chunks und waere auf Folia nicht
-     * sicher. Wer nicht drin ist, ist nach dem Aufheben wieder frei
-     * hineinzuteleportieren.
-     *
-     * @return true wenn sich der Zustand geaendert hat
-     */
     public boolean enableDimension(String id) {
         String key = canonical(id);
         if (key == null) return false;
@@ -140,7 +118,6 @@ public final class DimensionManager implements Manager {
         return key != null && disabled.contains(key);
     }
 
-    /** Prueft direkt eine geladene Welt. */
     public boolean isDisabled(World world) {
         if (world == null) return false;
 
@@ -151,13 +128,6 @@ public final class DimensionManager implements Manager {
         return location != null && isDisabled(location.getWorld());
     }
 
-    /**
-     * Prueft, ob irgendeine geladene Welt dieses Typs gesperrt ist.
-     *
-     * <p>Bei Portalen gibt es keine konkrete Zielwelt, sondern nur den Typ.
-     * Gesperrt heisst deshalb: es existiert eine geladene Welt des passenden
-     * Typs, die gesperrt ist.
-     */
     public boolean isDisabled(Environment environment) {
         if (environment == null) return false;
 
@@ -170,13 +140,6 @@ public final class DimensionManager implements Manager {
         return false;
     }
 
-    /**
-     * Wandelt einen Bukkit-Portaltyp direkt in die Art der Zieldimension um.
-     *
-     * <p>{@code END_GATEWAY} landet ebenfalls im End. {@code CUSTOM} kennt
-     * kein Ziel und liefert deshalb {@code null}, damit nichts faelschlich
-     * gesperrt wird.
-     */
     public static Environment targetEnvironment(PortalType type) {
         if (type == null) return null;
 
@@ -191,7 +154,6 @@ public final class DimensionManager implements Manager {
         return Set.copyOf(disabled);
     }
 
-    /** Schreibt den Sperrzustand in die Datenbank, damit er Neustarts ueberlebt. */
     private void persist() {
         settingsTable.setDisabledDimensions(disabled);
     }
@@ -200,10 +162,6 @@ public final class DimensionManager implements Manager {
         return accessListener;
     }
 
-    /**
-     * Welt, in die zurueckgeholt wird. Immer die erste geladene NORMAL-Welt,
-     * damit niemand im End oder im Nether landet.
-     */
     public Location fallbackSpawn() {
         for (World candidate : Bukkit.getWorlds()) {
             if (candidate.getEnvironment() == Environment.NORMAL) {
@@ -214,10 +172,6 @@ public final class DimensionManager implements Manager {
         return Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0).getSpawnLocation();
     }
 
-    /**
-     * Holt alle Spieler aus einer gerade gesperrten Dimension. Ueber den
-     * Scheduler, damit es auf Folia nicht im falschen Region-Thread laeuft.
-     */
     private void evictPlayers(String key) {
         World world = resolveWorld(key);
         if (world == null) return;
@@ -229,10 +183,6 @@ public final class DimensionManager implements Manager {
         }
     }
 
-    /**
-     * Bringt eine ID auf die kanonische Form. Vanilla-Namen werden auf ihre
-     * Namespaced-Form gebracht, damit die Schreibweise keine Rolle spielt.
-     */
     private String canonical(String id) {
         if (id == null || id.isBlank()) return null;
 
@@ -304,7 +254,6 @@ public final class DimensionManager implements Manager {
                 + minimumRole.name().toLowerCase(Locale.ROOT);
     }
 
-    /** Rollenbasierte Freigabe - Rolle {@link #minimumRole()} oder hoeher. */
     public boolean canUse(UUID uuid) {
         if (uuid == null) return false;
 
@@ -633,8 +582,7 @@ public final class DimensionManager implements Manager {
 
     private static Environment environmentFor(DimensionDefinition dimension) {
         if (dimension.ultrawarm()) return Environment.NETHER;
-        // Ein Custom-End-Type darf den Drachenkampf deaktivieren und trotzdem
-        // als End-Welt erkannt werden (Skybox "end").
+        
         if (dimension.hasEnderDragonFight() || "end".equals(dimension.skybox())) {
             return Environment.THE_END;
         }

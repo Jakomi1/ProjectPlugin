@@ -20,13 +20,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Setzt die PvP- und Schadensregeln des {@link CombatManager} durch.
- *
- * <p>Deckt normale Treffer, Projektile, TNT, Kristalle und Folgeschaden ab.
- * Geschuetzte Zonen und PvP-Schalter stammen aus dem Manager, ebenso die
- * Hinweistexte.
- */
 public final class PvpListener extends EventListener {
 
     private final CombatManager combat;

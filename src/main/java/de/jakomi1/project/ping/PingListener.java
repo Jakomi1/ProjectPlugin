@@ -70,30 +70,16 @@ public class PingListener extends EventListener {
         return this;
     }
 
-    /**
-     * Liefert die MOTD dynamisch pro Ping. Der Rueckgabewert hat Vorrang vor
-     * {@link #setMainMotd(Component)} und {@link #setSubMotd(Component)}, damit
-     * ein Projekt z. B. den Serverzustand oder die Uhrzeit beruecksichtigen
-     * kann.
-     */
     public PingListener setMotdProvider(Function<ServerListPingEvent, Component> motdProvider) {
         this.motdProvider = motdProvider;
         return this;
     }
 
-    /**
-     * Liefert die maximale Spieleranzahl dynamisch pro Ping. Der Wert hat
-     * Vorrang vor {@link #setMaxPlayers(int)}.
-     */
     public PingListener setMaxPlayersProvider(IntSupplier maxPlayersProvider) {
         this.maxPlayersProvider = maxPlayersProvider;
         return this;
     }
 
-    /**
-     * Entscheidet dynamisch pro Ping, ob die Online-Spieler versteckt werden.
-     * Der Wert hat Vorrang vor {@link #setHidePlayers(boolean)}.
-     */
     public PingListener setHidePlayersProvider(BooleanSupplier hidePlayersProvider) {
         this.hidePlayersProvider = hidePlayersProvider;
         return this;
@@ -117,12 +103,6 @@ public class PingListener extends EventListener {
         return this;
     }
 
-    /**
-     * Laedt das Server-Icon einmalig und behaelt das fertig kodierte Ergebnis.
-     * Eine eigene Datei im DataFolder hat Vorrang; liegt dort keine, wird auf
-     * das gebuendelte {@code /iconPath}-Icon des Plugins zurueckgegriffen.
-     * Erst wenn beides fehlt, bleibt die Serverliste ohne Favicon.
-     */
     private void ensureIconLoaded() {
         if (iconChecked) return;
         if (plugin == null) return;
@@ -145,8 +125,6 @@ public class PingListener extends EventListener {
             return ImageIO.read(override);
         }
 
-        // Das gebuendelte Icon liegt im (Shadow-)Jar des Plugins selbst,
-        // damit jedes Projekt sein eigenes Favicon mitliefern kann.
         try (InputStream bundled = plugin.getResource(iconPath)) {
             return bundled == null ? null : ImageIO.read(bundled);
         }
@@ -174,9 +152,7 @@ public class PingListener extends EventListener {
         boolean effectiveHidePlayers = hidePlayersProvider != null
                 ? hidePlayersProvider.getAsBoolean()
                 : hidePlayers;
-        // Bewusst immer setzen: Ein frueherer Zustand (z. B. versteckte
-        // Spielerliste waehrend des Countdowns) muss nach dem Start wieder
-        // zurueckgesetzt werden.
+        
         event.setHidePlayers(effectiveHidePlayers);
 
         Component motd = motdProvider != null

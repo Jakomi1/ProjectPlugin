@@ -19,15 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/**
- * Schreibt Dimensionen, ihre Dimension-Types, eingebettete Biomes und
- * Dimensions-Tags in ein Datapack.
- *
- * <p>{@link #write(Path)} erzeugt zusaetzlich die {@code pack.mcmeta} fuer
- * ein eigenstaendiges Pack. Fuer ein gemeinsames Pack ueber
- * {@code de.jakomi1.datapack.DatapackBundle} wird stattdessen
- * {@link #writeContent(Path)} verwendet.</p>
- */
 public final class DimensionDatapack {
 
     private final String namespace;
@@ -51,9 +42,6 @@ public final class DimensionDatapack {
         writeContent(packRootPath);
     }
 
-    /**
-     * Schreibt nur den Inhalt des Packs, ohne {@code pack.mcmeta}.
-     */
     public void writeContent(Path packRootPath) throws IOException {
         File packRoot = packRootPath.toFile();
 
@@ -214,8 +202,6 @@ public final class DimensionDatapack {
         attributes.addProperty("minecraft:gameplay/can_start_raid", dimension.hasRaids());
         attributes.addProperty("minecraft:gameplay/nether_portal_spawns_piglin", dimension.natural());
 
-        // Projekt-spezifische Attribute zuletzt, damit sie die Standardwerte
-        // ueberschreiben koennen (z. B. End-Farben fuer einen Custom-Type).
         for (Map.Entry<String, JsonElement> entry : dimension.attributes().entrySet()) {
             attributes.add(entry.getKey(), entry.getValue());
         }
@@ -277,9 +263,6 @@ public final class DimensionDatapack {
         settings.addProperty("lakes", dimension.flatLakes());
         settings.addProperty("features", dimension.flatFeatures());
 
-        // Immer schreiben: Ein fehlendes Feld bedeutet in Minecraft "alle
-        // Structure Sets aktiv", eine leere Liste dagegen "keine Strukturen".
-        // Das alte CB2-Datapack hatte fuer alle Flachwelten bewusst [].
         JsonArray overrides = new JsonArray();
         for (String structure : dimension.flatStructureOverrides()) {
             overrides.add(structure);

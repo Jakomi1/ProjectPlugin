@@ -6,22 +6,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 public final class StateSettings {
 
-    /**
-     * Border-Durchmesser, solange der Server nicht laeuft. Der Wert ist
-     * bewusst winzig: wer im Zustand STOPPED oder OPEN auf die Welt kommt, ist
-     * auf den Spawn eingesperrt, bis der Start durch ist.
-     */
     public static final double LOCKED_BORDER_SIZE = 20.0D;
 
-    /**
-     * Border-Durchmesser im laufenden Server (Overworld und Nether). Wird erst gesetzt,
-     * wenn der Start-Countdown durchgelaufen ist.
-     */
     public static final double RUNNING_BORDER_SIZE = 10000.0D;
 
-    /**
-     * Border-Durchmesser im End waehrend des laufenden Servers (100k Bloecke).
-     */
     public static final double RUNNING_END_BORDER_SIZE = 100000.0D;
 
     private final Component motd;

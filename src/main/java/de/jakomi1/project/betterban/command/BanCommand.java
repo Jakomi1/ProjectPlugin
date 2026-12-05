@@ -10,7 +10,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.UUID;
 
-/** {@code /ban <Spieler> [Grund]} - permanenter Ban. */
 public final class BanCommand extends BetterBanCommand {
 
     public BanCommand(BetterBanManager manager) {
@@ -73,8 +72,7 @@ public final class BanCommand extends BetterBanCommand {
         Player online = Bukkit.getPlayer(uuid);
 
         if (online != null && online.isOnline()) {
-            // Kicks laufen ueber den Entity-Scheduler, damit sie auch unter
-            // Folia in der richtigen Region ausgefuehrt werden.
+            
             manager.server().scheduler().runEntity(online,
                     () -> online.kick(manager.messages().banMessage(manager.banEntry(uuid))));
         }

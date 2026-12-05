@@ -13,18 +13,6 @@ import java.util.Collection;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Anzeigenamen (Nicknames).
- *
- * <p>Ein Nickname ersetzt den echten Namen in Tab-Liste, Chat und im
- * Ingame-Nametag. Die Aufloesung passiert zur Anzeigezeit, damit Aenderungen
- * sofort wirken. Der Manager ist standardmaessig <b>deaktiviert</b>
- * ({@link #defaultState()}) und muss bewusst eingeschaltet werden.
- *
- * <p>Der Nickname-Text wird wie die uebrigen Texte des Projekts als Markup
- * geparst, es sind also Farben und Gradients moeglich (z. B.
- * {@code <gradient:#00cfe4:#8000e4>Name</gradient>}).
- */
 public final class NicknameManager implements Manager {
 
     private final ProjectServer server;
@@ -105,7 +93,6 @@ public final class NicknameManager implements Manager {
                 + minimumRole.name().toLowerCase(Locale.ROOT);
     }
 
-    /** Rollenbasierte Freigabe - Rolle {@link #minimumRole()} oder hoeher. */
     public boolean canUse(UUID uuid) {
         if (uuid == null) return false;
 
@@ -132,7 +119,6 @@ public final class NicknameManager implements Manager {
         return nicknameTable().has(name);
     }
 
-    /** Roher Nickname (Markup-Text) oder null. */
     public String nickname(UUID uuid) {
         return nicknameTable().nickname(uuid);
     }
@@ -145,10 +131,6 @@ public final class NicknameManager implements Manager {
         return nicknameTable().values();
     }
 
-    /**
-     * Anzeigename des Spielers: Nickname, sonst der echte Name in Weiss.
-     * Nie null.
-     */
     public Component name(Player player) {
         if (player == null) return Component.empty();
 
@@ -165,10 +147,6 @@ public final class NicknameManager implements Manager {
         return render(raw);
     }
 
-    /**
-     * Wie {@link #name(Player)}, aber {@code null}, wenn kein Nickname gesetzt
-     * ist. Fuer das Nametag, das ohne Nickname den Vanilla-Namen behalten soll.
-     */
     public Component customName(Player player) {
         if (player == null) return null;
 
@@ -183,7 +161,6 @@ public final class NicknameManager implements Manager {
         return rendered == null ? Component.text(raw, NamedTextColor.WHITE) : rendered;
     }
 
-    /** Tab und Nametag sofort aktualisieren, falls der Zielspieler online ist. */
     private void refresh(UUID uuid) {
         Player player = uuid == null ? null : Bukkit.getPlayer(uuid);
         if (player == null) return;

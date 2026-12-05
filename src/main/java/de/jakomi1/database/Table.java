@@ -138,10 +138,6 @@ public abstract class Table<K, V> implements Registerable {
         return cache.values().stream().filter(predicate).findFirst();
     }
 
-    /**
-     * Speichert alle veränderten Werte dieser Tabelle asynchron im
-     * globalen Scheduler (funktioniert auf Folia und Paper).
-     */
     public final void flushAsync() {
         if (database == null) return;
         database.scheduler().runAsync(this::flushNow);

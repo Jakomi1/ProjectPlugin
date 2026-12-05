@@ -30,11 +30,6 @@ public final class ManagedDatapack {
         this(plugin.getLogger()::info, plugin.getLogger()::warning, packName);
     }
 
-    /**
-     * Erlaubt das Schreiben eines Datapacks auch aus der Paper-Bootstrap-Phase,
-     * in der noch kein {@link Plugin}-Objekt existiert. Dort kann zum Beispiel
-     * der {@code ComponentLogger} des {@code BootstrapContext} verwendet werden.
-     */
     public ManagedDatapack(Consumer<String> info, Consumer<String> warning, String packName) {
         if (info == null || warning == null) {
             throw new IllegalArgumentException("Logger dürfen nicht null sein.");
@@ -64,14 +59,6 @@ public final class ManagedDatapack {
         return target;
     }
 
-    /**
-     * Entfernt das Pack aus dem {@code datapacks}-Ordner der Welt.
-     *
-     * <p>Wird benoetigt, wenn ein Pack in ein anderes uebergegangen ist und
-     * die alte Kopie sonst doppelte Registry-Eintraege erzeugen wuerde.</p>
-     *
-     * @return {@code true}, wenn ein Ordner entfernt wurde
-     */
     public boolean remove(Path worldFolder) throws IOException {
         if (worldFolder == null) {
             throw new IllegalArgumentException("worldFolder darf nicht null sein.");

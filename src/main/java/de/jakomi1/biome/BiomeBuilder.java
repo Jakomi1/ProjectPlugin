@@ -55,11 +55,6 @@ public final class BiomeBuilder {
         this.path = path;
     }
 
-    /**
-     * Erzeugt einen Builder ohne {@link BiomeManager}. Die Definition kann
-     * anschliessend ueber {@link #build()} in einem eigenen Datapack
-     * (z. B. {@code DatapackBundle}) verwendet werden.
-     */
     public static BiomeBuilder standalone(String namespace, String path) {
         return new BiomeBuilder(null, namespace, path);
     }

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** {@code /voicebanlist} - zeigt alle aktiven Voice-Sperren. */
 public final class VoiceBanListCommand extends BetterBanCommand {
 
     public VoiceBanListCommand(BetterBanManager manager) {

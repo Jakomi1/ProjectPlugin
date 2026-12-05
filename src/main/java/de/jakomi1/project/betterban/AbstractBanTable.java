@@ -10,14 +10,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
 
-/**
- * Gemeinsame Tabellen-Implementierung fuer Ban-, ChatBan- und VoiceBan-Eintraege.
- *
- * <p>Alle drei Tabellen haben dasselbe Schema: {@code uuid},
- * {@code end_timestamp} und {@code reason}. Die UUID wird bewusst als Text
- * gebunden, damit die Klasse unabhaengig von der UUID-Unterstuetzung des
- * jeweiligen JDBC-Treibers funktioniert.</p>
- */
 abstract class AbstractBanTable extends Table<UUID, BanEntry> {
 
     protected AbstractBanTable(String tableName) {

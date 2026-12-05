@@ -6,12 +6,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
-/**
- * Reicht Interaktionen mit Item Frames an den {@link InteractManager} weiter.
- *
- * <p>Getoggelt wird nur mit der Haupt-Hand, dem konfigurierten Werkzeug und -
- * falls aktiviert - waehrend des Anschleichens.
- */
 public final class InteractListener extends EventListener {
 
     private final InteractManager manager;

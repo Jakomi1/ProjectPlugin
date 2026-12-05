@@ -10,13 +10,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Schaltet den PvP-Schalter des Spielers um.
- *
- * <p>Solange die Aenderungshinderung laeuft, laesst sich nichts aendern - weder
- * ein- noch ausschalten. Das ist bewusst nur eine Aenderungshinderung;
- * kaempfen darf weiterhin.
- */
 public final class PvpCommand implements CustomCommand {
 
     private final CombatManager combat;

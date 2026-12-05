@@ -10,23 +10,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Speichert pro Spieler, ob die Nutzungsbedingungen akzeptiert wurden. Sobald
- * ein Eintrag existiert, wird die Zustimmung beim naechsten Join nicht erneut
- * abgefragt.
- *
- * <p>Der UUID-Key wird bewusst als {@code TEXT} in Kleinschreibung gespeichert
- * und nicht als natives {@link UUID}-Objekt gebunden: der SQLite-Treiber kann
- * UUID-Objekte nicht zuverlaessig zuruecklesen, wodurch die Zustimmung nach
- * jedem Neustart verloren ginge.
- *
- * <p>Eine aeltere Plugin-Version hatte die Spalten {@code uuid} und
- * {@code name} angelegt. {@code CREATE TABLE IF NOT EXISTS} aendert eine
- * bereits vorhandene Tabelle nicht, und ein Lesen mit falschen Spaltennamen
- * schlaegt still fehl - die Zustimmung waere nach jedem Neustart wieder weg.
- * {@link #onInitialize()} benennt solche Altbestandsspalten deshalb um, bevor
- * die Tabelle gelesen wird.
- */
 public final class TermsTable extends KeyValueTable<String, String> {
 
     public static final String COLUMN_UUID = "player_uuid";
@@ -76,10 +59,6 @@ public final class TermsTable extends KeyValueTable<String, String> {
         return size();
     }
 
-    /**
-     * Spalten eines Altbestands umbenennen, bevor die Tabelle gelesen wird.
-     * Fehlt die Tabelle komplett, wird sie gleich darueber normal angelegt.
-     */
     @Override
     protected void onInitialize() {
         Set<String> columns = existingColumns();

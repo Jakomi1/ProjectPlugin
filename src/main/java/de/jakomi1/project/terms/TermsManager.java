@@ -9,18 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Verwaltet die Nutzungsbedingungen eines Projekts.
- *
- * <p>Die Zustimmung wird pro Spieler in der {@link TermsTable} gespeichert.
- * Beim ersten Join schickt der Manager die konfigurierten {@link #messages()
- * Texte} in den Chat und vermerkt die Zustimmung direkt - ein Dialog ist dabei
- * nicht beteiligt. Ist die Zustimmung bereits vorhanden, passiert nichts.
- *
- * <p>Der Manager ist opt-in ({@link #defaultState()} ist {@code false}):
- * Erst ein {@link #enable()} richtet Tabelle und Listener ein, damit eine
- * Library-Nutzung ohne Nutzungsbedingungen nichts veraendert.
- */
 public final class TermsManager implements Manager {
 
     private final ProjectServer server;
@@ -75,16 +63,11 @@ public final class TermsManager implements Manager {
         return server;
     }
 
-    /**
-     * Ersetzt die Texte, die einem Spieler beim ersten Join geschickt werden.
-     * Jeder Eintrag wird als eigene Zeile gesendet.
-     */
     public TermsManager messages(List<Component> messages) {
         this.messages = messages == null ? List.of() : List.copyOf(messages);
         return this;
     }
 
-    /** Haengt eine weitere Zeile an die Join-Texte an. */
     public TermsManager message(Component message) {
         if (message == null) return this;
 
@@ -134,7 +117,6 @@ public final class TermsManager implements Manager {
         return this;
     }
 
-    /** Entfernt alle Zustimmungen und liefert deren Anzahl zurueck. */
     public int clearAll() {
         int removed = termsTable().size();
         termsTable().clearAll();
@@ -145,7 +127,6 @@ public final class TermsManager implements Manager {
         return termsTable().acceptedCount();
     }
 
-    /** Wird vom {@link TermsListener} beim Join aufgerufen. */
     void handleJoin(Player player) {
         if (player == null || hasAccepted(player)) return;
 

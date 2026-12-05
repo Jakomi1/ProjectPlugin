@@ -11,34 +11,14 @@ import org.bukkit.entity.Player;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Findet einen Spieler auch dann, wenn er gerade offline ist.
- *
- * <p>{@code Bukkit.getOfflinePlayer(name)} hilft hier nicht weiter: Ist die
- * UUID lokal nicht bekannt, fragt der Aufruf beim Mojang-Server nach und
- * blockiert dabei den Server-Tick. Gesucht wird deshalb ausschliesslich
- * lokal - erst die laufenden Spieler, dann die bekannten Tabellen des
- * Projekts und erst zuletzt der Mojang-Cache, den der Server bereits
- * mitbringt.
- */
 public final class PlayerLookup {
 
-    /**
-     * Ein aufgeloester Spieler.
-     *
-     * @param uuid   UUID des Spielers
-     * @param name   Name, unter dem der Spieler dem Server bekannt ist
-     * @param online true, wenn der Spieler gerade verbunden ist
-     */
     public record ResolvedPlayer(UUID uuid, String name, boolean online) {
     }
 
     private PlayerLookup() {
     }
 
-    /**
-     * @return null, wenn der Name dem Server vollstaendig unbekannt ist
-     */
     public static ResolvedPlayer resolve(ProjectServer server, String name) {
         if (server == null || name == null || name.isBlank()) return null;
 
@@ -57,14 +37,10 @@ public final class PlayerLookup {
         return known;
     }
 
-    /** Die Whitelist kennt Namen samt UUID - und bleibt bewusst erhalten. */
     private static ResolvedPlayer fromWhitelist(ProjectServer server, String query) {
         for (WhitelistTable.WhitelistEntry entry : server.whitelist().table().all()) {
             if (!matches(entry.name(), query)) continue;
 
-            // "/whitelist add" legt Eintraege ohne UUID an, solange der
-            // Spieler den Server nie betreten hat. Eine solche Zeile ist
-            // kein Ziel - ein null-UUID-Eintrag wuerde nur craschen.
             if (entry.uuid() == null) continue;
 
             return new ResolvedPlayer(entry.uuid(), entry.name(), false);
@@ -100,11 +76,6 @@ public final class PlayerLookup {
         return null;
     }
 
-    /**
-     * Zuletzt der Mojang-Cache des Servers. Findet sich dort nichts, gilt der
-     * Name als unbekannt - ein blockierender Aufruf an Mojang waere an dieser
-     * Stelle bewusst falsch.
-     */
     private static ResolvedPlayer fromServerCache(String query) {
         OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(query);
         if (cached == null || cached.getUniqueId() == null) return null;

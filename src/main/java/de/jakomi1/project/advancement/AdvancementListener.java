@@ -5,10 +5,6 @@ import de.jakomi1.listener.EventListener;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 
-/**
- * Bricht das Kriterium-Grant-Event ab, solange der Spieler laut
- * {@link AdvancementManager} keine Errungenschaften erhalten soll.
- */
 public final class AdvancementListener extends EventListener {
 
     private final AdvancementManager manager;

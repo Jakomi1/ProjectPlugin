@@ -12,14 +12,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Spielzeit-Verwaltung.
- *
- * <p>Ein {@code enable()} reicht vollstaendig aus: Tabelle, laufende
- * Speicherung, Top-Snapshot und die beiden Befehle werden dabei zusammen
- * eingerichtet. Ein {@link PlaytimeStore#disable()} von Hand ist nicht
- * noetig, das uebernimmt {@link #disable()}.
- */
 public final class PlaytimeManager implements Manager {
 
     private final ProjectServer server;
@@ -32,7 +24,6 @@ public final class PlaytimeManager implements Manager {
     private boolean registerCommand = true;
     private Role minimumRole = Role.MODERATOR;
 
-    /** Rollen, die in {@code /topten} nicht auftauchen sollen. */
     private final Set<Role> excludedRoles = new LinkedHashSet<>();
 
     public PlaytimeManager(ProjectServer server) {
@@ -72,16 +63,11 @@ public final class PlaytimeManager implements Manager {
         return enabled;
     }
 
-    /** Merkt sich einen Spieler, damit seine Zeit auch offline stimmt. */
     public PlaytimeManager track(org.bukkit.entity.Player player) {
         PlaytimeStore.track(player);
         return this;
     }
 
-    /**
-     * Wert einmal sofort uebernehmen, solange der Spieler noch geladen ist.
-     * Beim Quit aufrufen, damit die Zeit auch nach einem Absturz stimmt.
-     */
     public PlaytimeManager saveNow(org.bukkit.entity.Player player) {
         PlaytimeStore.saveNow(player);
         return this;
@@ -105,11 +91,6 @@ public final class PlaytimeManager implements Manager {
         return minimumRole;
     }
 
-    /**
-     * Schliesst eine Rolle von {@code /topten} aus. Ausgeschlossen sind genau
-     * diese Rolle und alle Rollen, die von ihr erben (also auch alles
-     * darueber). Nur wirksam, solange der TopTen-Command aktiv ist.
-     */
     public PlaytimeManager excludeRole(Role role) {
         if (role != null) {
             excludedRoles.add(role);
@@ -117,7 +98,6 @@ public final class PlaytimeManager implements Manager {
         return this;
     }
 
-    /** Schliesst mehrere Rollen auf einmal aus. */
     public PlaytimeManager excludeRoles(Role... roles) {
         if (roles != null) {
             for (Role role : roles) {
@@ -127,7 +107,6 @@ public final class PlaytimeManager implements Manager {
         return this;
     }
 
-    /** Schliesst mehrere Rollen auf einmal aus. */
     public PlaytimeManager excludeRoles(Collection<Role> roles) {
         if (roles != null) {
             for (Role role : roles) {
@@ -137,7 +116,6 @@ public final class PlaytimeManager implements Manager {
         return this;
     }
 
-    /** Hebt alle Ausschluesse wieder auf. */
     public PlaytimeManager clearExcludedRoles() {
         excludedRoles.clear();
         return this;
@@ -147,7 +125,6 @@ public final class PlaytimeManager implements Manager {
         return Set.copyOf(excludedRoles);
     }
 
-    /** Ist diese Rolle (oder eine von ihr erbende) ausgeschlossen? */
     public boolean isExcluded(Role role) {
         if (role == null) return false;
 

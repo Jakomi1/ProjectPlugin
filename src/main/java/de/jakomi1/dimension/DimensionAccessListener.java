@@ -24,18 +24,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Verhindert den Zugriff auf deaktivierte Dimensionen.
- *
- * <p>Alle relevanten Wege in eine deaktivierte Dimension werden abgefangen:
- * normale Teleports, Portal-Teleports, Nether-Portale, End-Portale,
- * End-Gateways, Respawns und das nachtraegliche Erkennen eines Spielers
- * in einer deaktivierten Welt.
- *
- * <p>Beim Betreten eines Portals wird das Event direkt abgebrochen, statt zu
- * teleportieren. Dadurch kommt der Spieler nie kurz in die gesperrte
- * Dimension und es gibt keinen Teleport mitten im Entity-Tick.
- */
 public final class DimensionAccessListener extends EventListener {
 
     private final Set<UUID> releasing = ConcurrentHashMap.newKeySet();
@@ -65,12 +53,6 @@ public final class DimensionAccessListener extends EventListener {
         return null;
     }
 
-    /**
-     * Ermittelt bei PortalCreateEvent die relevante Zielwelt.
-     *
-     * <p>PortalCreateEvent besitzt keinen PortalType. Deshalb wird
-     * CreateReason verwendet.
-     */
     private World getWorldForPortalCreate(PortalCreateEvent event) {
         World sourceWorld = event.getWorld();
 
@@ -156,9 +138,6 @@ public final class DimensionAccessListener extends EventListener {
         releasing.remove(uuid);
     }
 
-    /**
-     * Normale Spieler-Teleports.
-     */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerTeleport(PlayerTeleportEvent event) {
         Player player = event.getPlayer();
@@ -172,9 +151,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Normale Entity-Teleports.
-     */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityTeleport(EntityTeleportEvent event) {
         if (event.getEntity() instanceof Player) {
@@ -186,9 +162,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Portal-Teleports von Spielern.
-     */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerPortal(PlayerPortalEvent event) {
         Player player = event.getPlayer();
@@ -202,9 +175,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Portal-Teleports von Nicht-Spieler-Entities.
-     */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityPortal(EntityPortalEvent event) {
         if (event.getEntity() instanceof Player) {
@@ -216,13 +186,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Moderne Portal-Erstellung.
-     *
-     * <p>PortalCreateEvent besitzt keinen PortalType. NETHER_PAIR und
-     * END_PLATFORM können aber anhand von CreateReason und World.Environment
-     * eindeutig behandelt werden.
-     */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPortalCreate(PortalCreateEvent event) {
         World sourceWorld = event.getWorld();
@@ -233,12 +196,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Legacy-Event für Entity-generierte Portale.
-     *
-     * <p>Hier steht der PortalType zur Verfuegung und wird direkt in die Art
-     * der Zieldimension umgewandelt - ohne ueber die Ausgangswelt zu raten.
-     */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     @SuppressWarnings("deprecation")
     public void onEntityCreatePortal(EntityCreatePortalEvent event) {
@@ -249,24 +206,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Spieler betritt einen Portalblock, der in eine gesperrte Dimension
-     * fuehren wuerde.
-     *
-     * <p>Hier wird das Event direkt abgebrochen. EntityPortalEnterEvent ist im
-     * Canvas-Build Cancellable, deshalb wird gar nicht erst teleportiert. Damit
-     * entfallen drei Probleme auf einmal: es gibt keinen Teleport mitten im
-     * laufenden Entity-Tick (Folia), der Spieler ist nie kurz in der
-     * gesperrten Dimension (kein unerwuenschtes Achievement) und das Portal
-     * laeuft ins Leere.
-     *
-     * <p>LOWEST, damit der Abbruch vor allen anderen Plugins greift.
-     *
-     * <p>Es wird doppelt geprueft: der Portalblock selbst liegt in einer
-     * gesperrten Welt ODER das Ziel fuehrt in eine deaktivierte Dimension.
-     * Die reine Ziel-Pruefung (9f288af) machte bestehende Portale in der
-     * gesperrten Spawn-Welt trotzdem wieder benutzbar.
-     */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPortalEnter(EntityPortalEnterEvent event) {
         Environment target = DimensionManager.targetEnvironment(event.getPortalType());
@@ -276,9 +215,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Respawn in deaktivierter Dimension verhindern.
-     */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent event) {
         if (!isLocked(event.getRespawnLocation())) {
@@ -294,10 +230,6 @@ public final class DimensionAccessListener extends EventListener {
         }
     }
 
-    /**
-     * Sicherheitsnetz für Spieler, die bereits in einer deaktivierten
-     * Dimension angekommen sind.
-     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChangedWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();

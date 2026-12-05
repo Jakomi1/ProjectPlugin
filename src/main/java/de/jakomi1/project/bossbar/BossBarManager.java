@@ -12,9 +12,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Pro-Spieler BossBar-Verwaltung auf Basis der Adventure-BossBar-API.
- */
 public final class BossBarManager implements Manager {
 
     private final ProjectServer server;
@@ -92,9 +89,6 @@ public final class BossBarManager implements Manager {
         return this;
     }
 
-    /**
-     * Blendet eine BossBar nach dem Re-Join wieder ein.
-     */
     public BossBarManager sync(Player player) {
         if (player == null || !enabled || !player.isOnline()) return this;
 

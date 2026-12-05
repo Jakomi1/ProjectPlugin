@@ -5,9 +5,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 
-/**
- * Reicht ausgefuehrte Befehle an den {@link CommandLogManager} weiter.
- */
 public final class CommandLogListener extends EventListener {
 
     private final CommandLogManager manager;

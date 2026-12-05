@@ -9,13 +9,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-/**
- * Persistiertes Befehls-Protokoll.
- *
- * <p>Jeder Eintrag haelt fest, wer wann welchen Befehl abgeschickt hat. Der
- * Schluessel ist aus Zeitstempel und Ausfuehrer zusammengesetzt und damit
- * eindeutig genug, ohne dass eine zusaetzliche ID vergeben werden muss.
- */
 public final class CommandLogTable extends Table<String, CommandLogTable.CommandLogEntry> {
 
     public CommandLogTable() {
@@ -53,11 +46,6 @@ public final class CommandLogTable extends Table<String, CommandLogTable.Command
         return index + 3;
     }
 
-    /**
-     * @param player    Name des Ausfuehrers oder {@code CONSOLE}
-     * @param command   der vollstaendige Befehl inklusive fuehrendem Schraegstrich
-     * @param timestamp Zeitpunkt der Ausfuehrung in Millisekunden
-     */
     public record CommandLogEntry(String player, String command, long timestamp) {
     }
 }

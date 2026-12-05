@@ -14,14 +14,6 @@ import org.bukkit.event.server.PluginEnableEvent;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Setzt Bans, Chat-Sperren und das {@code has_joined}-Tracking durch.
- *
- * <p>Der Ban wird bereits beim asynchronen Pre-Login geprueft, damit ein
- * gebannter Spieler den Server nicht betritt. Chat-Sperren greifen sowohl
- * im modernen {@link AsyncChatEvent} als auch bei privaten Nachrichten ueber
- * {@link PlayerCommandPreprocessEvent}.</p>
- */
 public final class BetterBanListener extends EventListener {
 
     private static final String[] MESSAGE_COMMANDS = {
@@ -97,10 +89,6 @@ public final class BetterBanListener extends EventListener {
         );
     }
 
-    /**
-     * voicechat kann je nach Lade-Reihenfolge erst nach ProjectPlugin
-     * aktiviert werden. Dann wird die Integration hier nachgezogen.
-     */
     @EventHandler
     public void onPluginEnable(PluginEnableEvent event) {
         if (event.getPlugin().getName().equalsIgnoreCase("voicechat")) {

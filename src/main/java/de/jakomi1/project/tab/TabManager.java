@@ -62,11 +62,6 @@ public final class TabManager implements Manager {
         return this;
     }
 
-    /**
-     * Relative Sortierung innerhalb der Tab-Liste. Hoehere Werte stehen weiter
-     * oben. Der Wert muss positiv sein; kleinere Werte werden auf {@code 1}
-     * angehoben.
-     */
     public TabManager listOrder(Function<Player, Integer> provider) {
         this.listOrderProvider = provider == null ? player -> 0 : provider;
         return this;
@@ -171,10 +166,6 @@ public final class TabManager implements Manager {
         player.setPlayerListOrder(Math.max(1, listOrderProvider.apply(player)));
     }
 
-    /**
-     * Kopfzeile: Projekt-Titel und darunter eine Leerzeile als Abstand zur
-     * Spielerliste. Wird kein Titel gesetzt, bleibt nur der Abstand.
-     */
     private Component defaultHeader() {
         Component title = server.title();
         Component placeholder = placeholder();
@@ -218,7 +209,6 @@ public final class TabManager implements Manager {
                 .append(placeholder);
     }
 
-    /** Leerzeile als Abstand - durchgestrichen, damit sie garantiert leer bleibt. */
     private Component placeholder() {
         return Component.text("                                          ", NamedTextColor.GRAY)
                 .decoration(TextDecoration.STRIKETHROUGH, true);

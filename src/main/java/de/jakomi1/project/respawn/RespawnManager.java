@@ -13,23 +13,8 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.Locale;
 import java.util.function.BiFunction;
 
-/**
- * Merkt sich fuer jeden Spieler, ob und wo er einen gueltigen Respawn-Punkt
- * besitzt.
- *
- * <p>Gespeichert wird das im PersistentDataContainer des Spielers und damit
- * ueber Neustarts hinweg. Ohne diese Information wuerde ein Spieler, dessen
- * Bett oder Anker nach einem Relog fehlt, beim Join wie ein Neuspieler
- * behandelt und faelschlich zum Spawn teleportiert.
- *
- * <p>Der Manager ist opt-in ({@link #defaultState()} false). Er kuemmert sich
- * um Tabelle, Listener und den Respawn-Fallback. Wo ein Spieler ohne
- * Bett/Anker landen soll, bleibt dem Aufrufer ueberlassen
- * ({@link #respawnResolver(BiFunction)}).
- */
 public final class RespawnManager implements Manager {
 
-    /** Blocktypen, die als gueltiger Respawn-Punkt zaehlen. */
     private static final String BED_SUFFIX = "_bed";
     private static final String ANCHOR = "respawn_anchor";
 
@@ -76,24 +61,15 @@ public final class RespawnManager implements Manager {
         return false;
     }
 
-    /**
-     * Bestimmt, wo ein Spieler ohne nutzbares Bett oder Anker landet.
-     *
-     * @param resolver bekommt den Spieler und die Vanilla-Respawn-Position und
-     *                 liefert die endgueltige Position; {@code null} laesst die
-     *                 Vanilla-Position unveraendert
-     */
     public RespawnManager respawnResolver(BiFunction<Player, Location, Location> resolver) {
         this.respawnResolver = resolver == null ? (player, location) -> null : resolver;
         return this;
     }
 
-    /** Endgueltige Respawn-Position, oder {@code null} um Vanilla zu belassen. */
     public Location applyRespawn(Player player, Location vanilla) {
         return respawnResolver.apply(player, vanilla);
     }
 
-    /** Ist der Block ueberhaupt ein Bett oder Respawn Anchor? */
     public boolean isRespawnBlock(Block block) {
         if (block == null) return false;
 
@@ -102,22 +78,12 @@ public final class RespawnManager implements Manager {
         return name.endsWith(BED_SUFFIX) || name.equals(ANCHOR);
     }
 
-    /**
-     * Speichert den Respawn-Punkt, falls der Block ein Bett oder Anker ist.
-     *
-     * @return true wenn ein Punkt gespeichert wurde
-     */
     public boolean remember(Player player, Block block) {
         if (player == null || !isRespawnBlock(block)) return false;
 
         return remember(player, block.getLocation());
     }
 
-    /**
-     * Speichert die Position als Respawn-Punkt.
-     *
-     * @return true wenn ein Punkt gespeichert wurde
-     */
     public boolean remember(Player player, Location location) {
         if (player == null || location == null || location.getWorld() == null) return false;
 
@@ -126,23 +92,16 @@ public final class RespawnManager implements Manager {
         return true;
     }
 
-    /** Entfernt einen gespeicherten Respawn-Punkt wieder. */
     public void forget(Player player) {
         if (player == null) return;
 
         player.getPersistentDataContainer().remove(key());
     }
 
-    /** Besitzt der Spieler einen gespeicherten Respawn-Punkt? */
     public boolean has(Player player) {
         return player != null && player.getPersistentDataContainer().has(key(), PersistentDataType.STRING);
     }
 
-    /**
-     * Ein Punkt zaehlt nur, wenn der Spieler ihn auch benutzen kann. Ein
-     * Spieler, der sein Bett entfernt hat, wird also wieder zum Spawn
-     * geschickt - genau wie es Vanilla tut.
-     */
     public boolean hasUsable(Player player) {
         if (!has(player)) return false;
 
@@ -152,11 +111,6 @@ public final class RespawnManager implements Manager {
         return isRespawnBlock(location.getBlock());
     }
 
-    /**
-     * Position, auf die der Spieler zurueckgeschickt wird. Der y-Wert wird
-     * auf den obersten freien Block angehoben, damit niemand in einem
-     * Einschlaf-Block stecken bleibt.
-     */
     public Location location(Player player) {
         Location location = decode(player);
         if (location == null) return null;
@@ -203,7 +157,6 @@ public final class RespawnManager implements Manager {
         );
     }
 
-    /** Obersten Block suchen, auf dem der Spieler sicher stehen kann. */
     private Location highestStandable(Location location) {
         var world = location.getWorld();
         if (world == null) return location;

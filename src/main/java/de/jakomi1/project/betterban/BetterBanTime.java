@@ -2,23 +2,11 @@ package de.jakomi1.project.betterban;
 
 import java.util.Locale;
 
-/**
- * Zeit-Hilfen fuer betterban.
- *
- * <p>Dauern werden in der Kurzform {@code 10m}, {@code 2h}, {@code 1d} oder
- * {@code 1w} angegeben. {@link #formatDuration(long)} liefert eine deutsche
- * lesbare Darstellung.</p>
- */
 public final class BetterBanTime {
 
     private BetterBanTime() {
     }
 
-    /**
-     * Wandelt eine Kurzform in Millisekunden um.
-     *
-     * @throws IllegalArgumentException bei ungueltiger Eingabe
-     */
     public static long parseDuration(String input) {
         if (input == null) {
             throw new IllegalArgumentException("Dauer fehlt");
@@ -70,7 +58,6 @@ public final class BetterBanTime {
         return amount * multiplier;
     }
 
-    /** Deutsche Darstellung einer Dauer, z.B. {@code 1 Tag 2 Stunden 3 Minuten}. */
     public static String formatDuration(long millis) {
         if (millis <= 0L) {
             return "0 Sekunden";

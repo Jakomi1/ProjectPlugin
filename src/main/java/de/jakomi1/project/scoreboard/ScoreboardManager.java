@@ -125,18 +125,11 @@ public final class ScoreboardManager implements Manager {
         return value != null ? value : 0;
     }
 
-    /**
-     * Setzt eine individuelle Scoreboard-Zeile fuer einen Spieler in der Tab-
-     * Anzeige. Das Score bestimmt die Position, der Component die Anzeige.
-     */
     public ScoreboardManager setPlayerScore(Player player, int score, Component displayName) {
         if (player == null) return this;
 
         scoreEntries.put(player.getUniqueId(), new PlayerScoreEntry(score, displayName));
 
-        // Die Zeile gehoert dem Zielspieler (Score-Holder = Spielername).
-        // Jeder Viewer bekommt dieselbe Zeile; die Anzeige darf niemals aus
-        // dem Namen des Viewers gebaut werden.
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             sendScoreLine(viewer, player.getName(), score, displayName);
         }
@@ -144,9 +137,6 @@ public final class ScoreboardManager implements Manager {
         return this;
     }
 
-    /**
-     * Entfernt die Scoreboard-Zeile eines Spielers aus der Tab-Anzeige.
-     */
     public ScoreboardManager removePlayerScore(Player player) {
         if (player == null) return this;
 
@@ -155,9 +145,6 @@ public final class ScoreboardManager implements Manager {
         return this;
     }
 
-    /**
-     * Liefert die zuletzt gesetzte Scoreboard-Zeile eines Spielers.
-     */
     public int getPlayerScore(Player player) {
         if (player == null) return 0;
         PlayerScoreEntry entry = scoreEntries.get(player.getUniqueId());
@@ -201,8 +188,6 @@ public final class ScoreboardManager implements Manager {
             }
         }
 
-        // Individuelle Zeilen zuletzt senden, damit sie eine eventuell
-        // vorhandene reine Tab-Nummer desselben Holders ueberschreiben.
         for (Map.Entry<UUID, PlayerScoreEntry> entry : scoreEntries.entrySet()) {
             Player target = Bukkit.getPlayer(entry.getKey());
             if (target == null || !target.isOnline()) continue;
@@ -218,10 +203,6 @@ public final class ScoreboardManager implements Manager {
         }
     }
 
-    /**
-     * Sendet eine einzelne Scoreboard-Zeile an einen Tab-Viewer. Der Holder
-     * ist der Spieler, dem die Zeile gehoert; der Viewer ist nur der Empfaenger.
-     */
     private void sendScoreLine(Player viewer, String holder, int score, Component displayName) {
         if (viewer == null || !viewer.isOnline() || holder == null) return;
 
@@ -247,11 +228,6 @@ public final class ScoreboardManager implements Manager {
         ));
     }
 
-    /**
-     * Wandelt einen Adventure-Component in den NMS-Typ um, den die
-     * Scoreboard-Pakete erwarten. Der Fallback greift nur, wenn Paper keine
-     * Konvertierung liefert.
-     */
     private net.minecraft.network.chat.Component toVanilla(Component component, String fallback) {
         Object nms = PaperAdventure.asVanilla(component);
         if (nms instanceof net.minecraft.network.chat.Component converted) {

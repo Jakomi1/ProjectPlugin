@@ -7,20 +7,6 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Der Silent-Modus: ein Scoreboard-Tag, den ein Spieler an sich selbst haengen
- * kann, um Chat-Nachrichten und Befehls-Benachrichtigungen der anderen zu
- * ueberspringen.
- *
- * <p>Der Manager besitzt den {@link #tag() Tag-Namen} und den Umschalt-Befehl
- * {@code /silent}. Andere Manager lesen denselben Tag: {@link
- * de.jakomi1.project.chat.ChatManager#silentTag(String)} blendet stille
- * Empfaenger aus, {@link de.jakomi1.project.commandlog.CommandLogManager#silentTag(String)}
- * unterdrueckt deren Befehls-Meldungen. Der Tag steht damit nur an einer
- * Stelle - hier.
- *
- * <p>Der Manager ist opt-in ({@link #defaultState()} false).
- */
 public final class SilentManager implements Manager {
 
     private final ProjectServer server;
@@ -84,7 +70,6 @@ public final class SilentManager implements Manager {
         return player != null && tag != null && player.getScoreboardTags().contains(tag);
     }
 
-    /** Schaltet den Silent-Tag des Spielers um und liefert den neuen Zustand. */
     public boolean toggle(Player player) {
         if (player == null) return false;
 
@@ -97,7 +82,6 @@ public final class SilentManager implements Manager {
         return true;
     }
 
-    /** Name des Umschalt-Befehls; {@code null} deaktiviert ihn. */
     public SilentManager commandName(String name) {
         this.commandName = name == null || name.isBlank() ? null : name;
         return this;
@@ -107,7 +91,6 @@ public final class SilentManager implements Manager {
         return commandName;
     }
 
-    /** Permission des Befehls. Ohne Angabe die generierte Permission. */
     public SilentManager commandPermission(String permission) {
         this.commandPermission = permission == null || permission.isBlank() ? null : permission;
         return this;

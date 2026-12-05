@@ -78,10 +78,6 @@ public final class NametagManager implements Manager {
         return this;
     }
 
-    /**
-     * Nametag zeigt den Nicknamen aus dem {@link NicknameManager} (bzw. den
-     * echten Namen, wenn kein Nickname gesetzt ist) - ohne Rollen-Prefix.
-     */
     public NametagManager nicknames(NicknameManager nicknames) {
         this.customNameResolver = nicknames == null
                 ? player -> null
@@ -141,10 +137,6 @@ public final class NametagManager implements Manager {
         server.scheduler().runGlobal(this::syncAll);
     }
 
-    /**
-     * Aktualisiert den Nametag eines einzelnen Spielers (z. B. nach einem
-     * Dimensionswechsel), ohne die Teams aller Spieler neu zu synchronisieren.
-     */
     public void refresh(Player player) {
         if (player == null || !enabled) return;
         syncCustomNames(List.of(player));
@@ -207,8 +199,6 @@ public final class NametagManager implements Manager {
                 uuid -> new HashMap<>()
         );
 
-        // Phase 1: Member removal packets for still-existing teams, sent BEFORE any addition,
-        // so a player is never moved to a new team before the client has left the old one.
         for (DesiredTeam desiredTeam : desired.values()) {
             KnownTeam current = viewerKnown.get(desiredTeam.name);
             if (current == null) continue;
@@ -221,7 +211,6 @@ public final class NametagManager implements Manager {
             }
         }
 
-        // Phase 2: Create new teams / update style / add members.
         for (DesiredTeam desiredTeam : desired.values()) {
             KnownTeam current = viewerKnown.get(desiredTeam.name);
 
@@ -281,7 +270,6 @@ public final class NametagManager implements Manager {
             }
         }
 
-        // Phase 3: Remove teams that are no longer desired.
         Set<String> toRemove = new HashSet<>(viewerKnown.keySet());
         toRemove.removeAll(desired.keySet());
 

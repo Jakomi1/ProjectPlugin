@@ -28,7 +28,6 @@ public final class ComponentUtils {
 
     private static final Map<String, TextColor> COLOR_NAME_MAP = createColorNameMap();
 
-    /** Deutsche Anzeigenamen fuer Vanilla-Items ohne eigenen Custom-Displayname. */
     private static final Map<Material, String> GERMAN_MATERIAL_NAMES = createGermanMaterialNames();
 
     private static final PlainTextComponentSerializer PLAIN =
@@ -1003,7 +1002,6 @@ public final class ComponentUtils {
     private static Map<Material, String> createGermanMaterialNames() {
         Map<Material, String> names = new EnumMap<>(Material.class);
 
-        // Pflanzen & Saatgut
         names.put(Material.WHEAT, "Weizen");
         names.put(Material.WHEAT_SEEDS, "Weizensamen");
         names.put(Material.CARROT, "Karotten");
@@ -1017,7 +1015,6 @@ public final class ComponentUtils {
         names.put(Material.MELON, "Melone");
         names.put(Material.PUMPKIN, "Kürbis");
 
-        // Typische Zucht- und Drop-Items
         names.put(Material.EGG, "Eier");
         names.put(Material.APPLE, "Apfel");
         names.put(Material.BREAD, "Brot");
@@ -1035,7 +1032,6 @@ public final class ComponentUtils {
         names.put(Material.PRISMARINE_SHARD, "Prismarin-Scherbe");
         names.put(Material.HEART_OF_THE_SEA, "Herz des Meeres");
 
-        // Erze & Barren
         names.put(Material.COAL, "Kohle");
         names.put(Material.RAW_IRON, "Roh Eisen");
         names.put(Material.IRON_INGOT, "Eisenbarren");
@@ -1064,12 +1060,6 @@ public final class ComponentUtils {
         return Collections.unmodifiableMap(names);
     }
 
-    /**
-     * Liefert einen lesbaren deutschen Namen fuer ein Material, falls kein
-     * expliziter Custom-Displayname vorhanden ist. Unbekannte Materialien
-     * werden aus ihrem Enum-Namen humanisiert (z. B. {@code IRON_BLOCK} zu
-     * "Iron Block").
-     */
     private static String germanMaterialName(Material material) {
         String mapped = GERMAN_MATERIAL_NAMES.get(material);
         if (mapped != null) return mapped;
@@ -1195,6 +1185,5 @@ public final class ComponentUtils {
             return value;
         }
     }
-
 
 }

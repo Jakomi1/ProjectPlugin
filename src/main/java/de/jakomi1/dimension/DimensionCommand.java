@@ -112,12 +112,6 @@ public final class DimensionCommand implements CustomCommand {
         };
     }
 
-    /**
-     * Listet alle bekannten Dimensionen mit ihrem Sperrstatus auf.
-     *
-     * <p>Gesperrte Dimensionen stehen mit dabei, auch wenn sie gar nicht erst
-     * geladen sind - nur so sieht man, was nach einem Neustart noch zu ist.
-     */
     private boolean handleList(CommandSender sender) {
         Map<String, Boolean> entries = new TreeMap<>();
 
@@ -193,7 +187,7 @@ public final class DimensionCommand implements CustomCommand {
         }
 
         if (args.length < 7) {
-            // Ohne Koordinaten reicht der Spawn der Dimension.
+            
             try {
                 manager.teleport(target, dimension);
                 sender.sendMessage(prefix().append(Component.text(

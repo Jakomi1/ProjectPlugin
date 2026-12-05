@@ -14,15 +14,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
-/**
- * Haelt den gespeicherten Respawn-Punkt aktuell.
- *
- * <p>Gespeichert wird beim erfolgreichen Bettbezug, beim Entzuenden eines
- * Respawn Anchors und beim tatsaechlichen Respawn auf Bett oder Anker.
- * Fehlt der Punkt beim Respawn - Bett abgebaut, Welt nicht geladen - wird er
- * entfernt, damit der Spieler beim naechsten Join wieder sauber zum Spawn
- * geschickt wird.
- */
 public final class RespawnListener extends EventListener {
 
     private final RespawnManager manager;
@@ -38,10 +29,6 @@ public final class RespawnListener extends EventListener {
         manager.remember(event.getPlayer(), event.getBed());
     }
 
-    /**
-     * Ein Bett speichert bereits beim Schlafen einen Punkt, ein Respawn Anchor
-     * erst beim Entzuenden - vorher existiert dort gar kein Respawn-Punkt.
-     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
@@ -54,7 +41,6 @@ public final class RespawnListener extends EventListener {
         Player player = event.getPlayer();
         manager.remember(player, block);
 
-        // Fuer die Explosion festhalten, wer den Anker ausgeloest hat.
         manager.server().combat().trackAnchor(player, block);
     }
 
@@ -71,9 +57,6 @@ public final class RespawnListener extends EventListener {
             manager.forget(player);
         }
 
-        // Ohne Bett landet der Spieler exakt auf dem Weltspawn. Der
-        // Spawn-Radius der Welt darf dabei nicht eingreifen - nur so
-        // steht der erste Spawn wirklich bei 0/0.
         Location respawn = event.getRespawnLocation();
         Location override = manager.applyRespawn(player, respawn);
 

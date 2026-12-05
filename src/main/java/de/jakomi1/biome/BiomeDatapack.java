@@ -9,14 +9,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Schreibt Biomes (und optional eine passende Dimension) in ein Datapack.
- *
- * <p>{@link #write(Path)} erzeugt zusaetzlich die {@code pack.mcmeta} fuer
- * ein eigenstaendiges Pack. Fuer ein gemeinsames Pack ueber
- * {@code de.jakomi1.datapack.DatapackBundle} wird stattdessen
- * {@link #writeContent(Path)} verwendet.</p>
- */
 public final class BiomeDatapack {
 
     private final String namespace;
@@ -44,10 +36,6 @@ public final class BiomeDatapack {
         writeContent(packRootPath);
     }
 
-    /**
-     * Schreibt nur den Inhalt des Packs (Biomes und optionale Dimension),
-     * ohne {@code pack.mcmeta}.
-     */
     public void writeContent(Path packRootPath) throws IOException {
         File packRoot = packRootPath.toFile();
 

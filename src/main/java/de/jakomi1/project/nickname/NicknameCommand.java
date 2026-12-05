@@ -17,12 +17,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-/**
- * Setzt oder entfernt den Anzeigenamen eines Spielers.
- *
- * <p>Nutzung: {@code /nickname <Spieler> <Anzeigename>}. Mit
- * {@code /nickname <Spieler> reset} wird der Nickname wieder entfernt.
- */
 public final class NicknameCommand implements CustomCommand {
 
     private static final int MAX_LENGTH = 48;

@@ -14,17 +14,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Verwaltet Spieler-Meldungen ueber {@code /report}.
- *
- * <p>Der Befehl wird erst mit {@link #enable()} registriert. Kategorien,
- * Cooldown und ein optionaler Discord-Webhook sind konfigurierbar. Ohne
- * Webhook bleibt eine Meldung rein lokal - der Spieler erhaelt trotzdem eine
- * Fall-Nummer, die hochgezaehlt wird.
- *
- * <p>Der Manager ist opt-in ({@link #defaultState()} ist {@code false}):
- * Eine Library-Nutzung ohne Meldungen registriert keinen Befehl.
- */
 public final class ReportManager implements Manager {
 
     private static final List<String> DEFAULT_CATEGORIES = List.of(
@@ -114,7 +103,6 @@ public final class ReportManager implements Manager {
         return cooldownMillis;
     }
 
-    /** Setzt den Discord-Webhook; {@code null}/leer deaktiviert den Versand. */
     public ReportManager webhook(String webhookUrl) {
         this.webhookUrl = webhookUrl == null || webhookUrl.isBlank() ? null : webhookUrl;
         return this;
@@ -128,7 +116,6 @@ public final class ReportManager implements Manager {
         return webhookUrl != null;
     }
 
-    /** Liefert die Kategorie in der Schreibweise der Liste oder {@code null}. */
     public String resolveCategory(String input) {
         if (input == null) {
             return null;
@@ -143,7 +130,6 @@ public final class ReportManager implements Manager {
         return null;
     }
 
-    /** Verbleibende Cooldown-Zeit in Millisekunden, {@code 0} wenn frei. */
     public long remainingCooldown(UUID uniqueId) {
         Long last = uniqueId == null ? null : cooldowns.get(uniqueId);
 
@@ -165,9 +151,6 @@ public final class ReportManager implements Manager {
         return caseCounter.incrementAndGet();
     }
 
-    /**
-     * Verschickt eine Meldung und liefert die vergebene Fall-Nummer.
-     */
     public int submit(String reporter, String category, String target, String text) {
         int caseId = nextCaseId();
 

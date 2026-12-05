@@ -39,7 +39,6 @@ public abstract class ProjectPlugin extends JavaPlugin {
         return database;
     }
 
-
     protected final void setPrefix(Component prefix) {
         this.prefix = prefix;
     }

@@ -5,13 +5,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-/**
- * Haelt den Kampf-Tag des {@link CombatManager} aktuell.
- *
- * <p>Das eigentliche Markieren geschieht in {@link PvpListener}, sobald ein
- * Treffer durch die PvP-Regeln erlaubt wurde. Hier bleibt nur das Auffrischen
- * nach einem Join und die Kampf-Log-Behandlung beim Verlassen.
- */
 public final class CombatListener extends EventListener {
 
     private final CombatManager combat;

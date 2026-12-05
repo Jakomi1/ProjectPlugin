@@ -13,15 +13,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Zeigt die Spielzeit eines Spielers an.
- *
- * <p>Ohne Argument wird die eigene Zeit angezeigt. Die Tab-Vorschlaege
- * kommen aus der persistenten Tabelle und enthalten damit jeden Spieler, der
- * den Server schon einmal besucht hat - auch wenn er gerade offline ist.
- * Eine Abfrage von {@code getOfflinePlayers()} waere hier nicht nur langsam,
- * sie wuerde zudem bei jedem Tastendruck die Spielerdatendatei laden.
- */
 public final class PlaytimeCommand implements CustomCommand {
 
     private static final int SUGGESTION_LIMIT = 60;

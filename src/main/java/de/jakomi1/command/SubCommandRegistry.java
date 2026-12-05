@@ -39,7 +39,6 @@ public final class SubCommandRegistry {
         return this;
     }
 
-
     public boolean dispatch(CommandSender sender, String[] args) {
         if (args == null || args.length == 0) {
             sendHelp(sender);

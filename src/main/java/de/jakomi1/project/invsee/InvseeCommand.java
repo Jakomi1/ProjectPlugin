@@ -1,11 +1,4 @@
-/*
- * InvseeCommand – Port aus dem Plugin "Invsee".
- * Original: at.noahb.invsee (Autor: MCmitNoah), GNU General Public License v3.0 (GPL-3.0).
- * Siehe LICENSE.md in diesem Repository.
- *
- * Geändert von Jakomi1 (08.08.2026) für ProjectPlugin: an das
- * CustomCommand-Interface der Library angepasst, auf Paper 26.2 aktualisiert.
- */
+
 package de.jakomi1.project.invsee;
 
 import de.jakomi1.command.CustomCommand;

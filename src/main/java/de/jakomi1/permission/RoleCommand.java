@@ -22,13 +22,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Verwaltet Rollen ueber {@code /role set|remove|list}.
- *
- * <p>Der Befehl greift ausschliesslich auf den {@link RoleManager} zu. Eine
- * Rollenaenderung loest dort den Aenderungs-Callback aus, ueber den ein
- * Projekt Tab-Sortierung oder Op-Status nachziehen kann.
- */
 public final class RoleCommand implements CustomCommand {
 
     private static final List<String> ROLE_NAMES = List.of(
@@ -164,12 +157,6 @@ public final class RoleCommand implements CustomCommand {
                         .append(Component.text(" zurückgesetzt.", NamedTextColor.GRAY))));
     }
 
-    /**
-     * Eine Rolle laesst sich auch offline vergeben. Gesucht wird deshalb
-     * zuerst lokal in den Tabellen des Projekts und nicht ueber den
-     * blockierenden {@code Bukkit.getOfflinePlayer}-Aufruf, der den
-     * Server-Tick anhalten wuerde.
-     */
     private void assignPending(CommandSender sender, String name, Role role) {
         manager.pendingRoles().set(name, role);
 
@@ -192,12 +179,6 @@ public final class RoleCommand implements CustomCommand {
                         + "auf dem Server gewesen sein.", NamedTextColor.RED)));
     }
 
-    /**
-     * Schreibt den Namen nach, damit /role list ihn anzeigt. Der Name
-     * wird auch dann gesetzt, wenn schon einer steht - eine Rollen-
-     * Veraenderung ist der Moment, in dem der juengste bekannte Name
-     * erfasst wird.
-     */
     private void storeName(PlayerLookup.ResolvedPlayer target) {
         var table = manager.table();
 
@@ -228,9 +209,6 @@ public final class RoleCommand implements CustomCommand {
             var roleEntry = entry.getValue();
             Role role = roleEntry.role() != null ? roleEntry.role() : Role.MEMBER;
 
-            // Ein Rolleneintrag kann ohne Namen angelegt worden sein
-            // (z. B. durch setRole). Statt einer UUID wird dann der lokal
-            // bekannte Name aufgeloest und gleich mit zurueckgeschrieben.
             String name = roleEntry.name();
             if (name == null || name.isBlank()) {
                 name = names.get(uuid);
@@ -259,11 +237,6 @@ public final class RoleCommand implements CustomCommand {
         }
     }
 
-    /**
-     * Alle Namen, die der Server lokal kennt - ohne Netzwerkzugriff.
-     * Online-Spieler zuerst, danach die Spielzeit-Tabelle, danach die
-     * Rollen-Tabelle selbst.
-     */
     private Map<UUID, String> knownNames() {
         Map<UUID, String> names = new HashMap<>();
 
@@ -340,9 +313,6 @@ public final class RoleCommand implements CustomCommand {
         if (args.length == 2 && !args[0].equalsIgnoreCase("list")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
 
-            // Offline-Spieler sind sinnvolle Ziele, also muessen sie auch
-            // vorgeschlagen werden - sonst ist die Vervollstaendigung genau
-            // fuer die wichtigsten Faelle leer.
             Stream<String> names = Stream.concat(
                     Bukkit.getOnlinePlayers().stream().map(Player::getName),
                     manager.server().playtime().knownNames().stream()

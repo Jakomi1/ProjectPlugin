@@ -13,14 +13,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Persistierte Anzeigenamen (Nicknames).
- *
- * <p>Schluessel ist die UUID, damit ein Namenswechsel des echten Kontos den
- * Nickname nicht verliert. Der echte Name liegt nur als Spalte daneben und
- * dient der Suche/Anzeige. Der Nickname selbst wird als Text gespeichert und
- * erst bei der Anzeige in eine {@code Component} uebersetzt.
- */
 public final class NicknameTable extends Table<UUID, NicknameTable.NicknameEntry> {
 
     private static final Map<String, UUID> idsByName = new ConcurrentHashMap<>();
@@ -53,7 +45,6 @@ public final class NicknameTable extends Table<UUID, NicknameTable.NicknameEntry
         return entry != null && entry.nickname() != null && !entry.nickname().isBlank();
     }
 
-    /** Roher Nickname (Markup-Text) oder null. */
     public String nickname(UUID uuid) {
         NicknameEntry entry = entry(uuid);
         return entry == null ? null : entry.nickname();
@@ -131,10 +122,6 @@ public final class NicknameTable extends Table<UUID, NicknameTable.NicknameEntry
         idsByName.put(name.toLowerCase(Locale.ROOT), uuid);
     }
 
-    /**
-     * @param playerName echter Name des Kontos
-     * @param nickname   Anzeige-Text (Markup), oder null
-     */
     public record NicknameEntry(String playerName, String nickname) {
     }
 }

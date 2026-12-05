@@ -15,46 +15,18 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Explosionsquellen, die ausschliesslich den Ausloeser selbst treffen duerfen:
- * End Crystals und Respawn Anchors (sowie Betten, die im selben Blockpfad
- * explodieren).
- *
- * <p>Der Ausloeser wird bei beiden Quellen festgehalten: bei einem Respawn
- * Anchor ueber die Interaktion mit dem Block, bei einem End Crystal ueber das
- * Entzuenden mit Feuerstein und Eisen. Beim End Crystal wird der Besitzer im
- * PersistentDataContainer gespeichert und zusaetzlich in einer Map gehalten -
- * das Schutzfenster wird schon beim Entzuenden geoeffnet, weil ein Kristall
- * erst etwa zwei Sekunden spaeter explodiert.
- *
- * <p>Faellt der Ausloeser unbekannt aus, wird bewusst auf Null geschaetzt:
- * eine Schaetzung wuerde daneben stehende Spieler treffen, und genau das ist
- * nach den Regeln verboten.
- *
- * <p>Die Blast-Verarbeitung deckt zusaetzlich den indirekten Weg ueber
- * {@code EntityCombustByEntityEvent} ab, bei dem der Kristall nicht mehr als
- * Schadensquelle auftaucht.
- */
 public final class SelfOnlyExplosions {
 
-    /** Wie lange eine Interaktion als Ausloeser gilt. */
     private static final long TRIGGER_MEMORY_MS = 15_000L;
 
-    /** Zuendverzoegerung eines Kristalls - Fenster ab dem Entzuenden offen halten. */
     private static final long CRYSTAL_FUSE_MS = 5_000L;
 
-    /** Zeitfenster, in dem eine Explosion als "offen" gilt. */
     private static final long BLAST_WINDOW_MS = 2_000L;
 
-    /** Explosionsradius plus Puffer - weiter weg kann niemand getroffen worden sein. */
     private static final double BLAST_RADIUS = 6.5D;
 
     private static volatile String namespace = "projectplugin";
 
-    /**
-     * @param trigger Spieler, der die Explosion ausgeloest hat, oder null wenn
-     *                der Ausloeser nicht bekannt ist
-     */
     public record Blast(UUID trigger) {
 
         public boolean belongsTo(Player player) {
@@ -82,11 +54,6 @@ public final class SelfOnlyExplosions {
     private record Pending(Blast blast, long until) {
     }
 
-    /**
-     * Zuletzt von einem Spieler entzuendeter Kristall. Nach Spieler und nicht
-     * nach Kristallposition verschluesselt, damit die Zuordnung auch dann
-     * steht, wenn der Kristall zwischen Entzuenden und Explosion wandert.
-     */
     private record Primed(BlockPos pos, long until) {
     }
 
@@ -100,7 +67,6 @@ public final class SelfOnlyExplosions {
     private SelfOnlyExplosions() {
     }
 
-    /** Namespace fuer den PersistentDataContainer der Kristalle. */
     public static void namespace(String id) {
         if (id != null && !id.isBlank()) {
             namespace = id;
@@ -111,7 +77,6 @@ public final class SelfOnlyExplosions {
         return new NamespacedKey(namespace, "crystal_owner");
     }
 
-    /** Respawn Anchor oder Bett. */
     public static boolean isRespawnBlock(Block block) {
         if (block == null) return false;
 
@@ -120,7 +85,6 @@ public final class SelfOnlyExplosions {
         return type == Material.RESPAWN_ANCHOR || type.name().endsWith("_BED");
     }
 
-    /** Merkt sich, wer den Anker benutzt hat. */
     public static void trackAnchor(Player player, Block block) {
         if (player == null || block == null) return;
 
@@ -128,12 +92,6 @@ public final class SelfOnlyExplosions {
                 System.currentTimeMillis() + TRIGGER_MEMORY_MS));
     }
 
-    /**
-     * Merkt sich, wer den Kristall entzuendet hat, und oeffnet direkt das
-     * Schutzfenster. Bewusst schon hier und nicht erst bei der Explosion:
-     * der Ausloeser steht damit fest, unabhaengig davon, ob Paper den Kristall
-     * ueberhaupt als Schadensquelle mitliefert.
-     */
     public static void trackCrystalOwner(Player player, EnderCrystal crystal) {
         if (player == null || crystal == null) return;
 
@@ -149,12 +107,6 @@ public final class SelfOnlyExplosions {
         openBlasts.put(pos, new Pending(new Blast(owner), now + CRYSTAL_FUSE_MS));
     }
 
-    /**
-     * Hat dieser Spieler gerade einen Kristall in Reichweite entzuendet?
-     *
-     * <p>Dient als Rueckfall, falls die Zuordnung an der Kristallposition
-     * scheitert.
-     */
     public static boolean primedNearby(Player player) {
         if (player == null) return false;
 
@@ -169,9 +121,6 @@ public final class SelfOnlyExplosions {
         return primed.pos().matches(player.getLocation());
     }
 
-    /**
-     * Wer den Kristall entzuendet hat, oder null wenn unbekannt.
-     */
     public static UUID crystalOwner(EnderCrystal crystal) {
         if (crystal == null) return null;
 
@@ -180,7 +129,7 @@ public final class SelfOnlyExplosions {
             try {
                 return UUID.fromString(stored);
             } catch (IllegalArgumentException ignored) {
-                // faellt auf die Map zurueck
+                
             }
         }
 
@@ -190,12 +139,6 @@ public final class SelfOnlyExplosions {
         return trigger.player();
     }
 
-    /**
-     * Ausloeser einer Kristall-Explosion, wie er im Schadensereignis
-     * auftaucht.
-     *
-     * @return null wenn die Schadensquelle kein Kristall ist
-     */
     public static Blast crystalBlast(EntityDamageEvent event) {
         if (event == null) return null;
 
@@ -208,7 +151,6 @@ public final class SelfOnlyExplosions {
         return new Blast(crystalOwner(crystal));
     }
 
-    /** Kommt der Schaden von einem End Crystal? */
     public static boolean isCrystalDamage(EntityDamageEvent event) {
         if (event == null) return false;
 
@@ -217,7 +159,6 @@ public final class SelfOnlyExplosions {
         return asCrystal(source.getDirectEntity()) != null || asCrystal(source.getCausingEntity()) != null;
     }
 
-    /** Markiert die Explosion eines Anker- oder Bettblocks als "nur Ausloeser". */
     public static void openBlast(Block block) {
         if (block == null) return;
 
@@ -233,17 +174,10 @@ public final class SelfOnlyExplosions {
         openBlasts.put(pos, new Pending(new Blast(owner), System.currentTimeMillis() + BLAST_WINDOW_MS));
     }
 
-    /**
-     * Markiert eine Explosion an einer Stelle als "nur Ausloeser".
-     */
     public static void openBlast(Location at, UUID trigger) {
         openBlast(at, trigger, BLAST_WINDOW_MS);
     }
 
-    /**
-     * Verlaengert das Schutzfenster eines Kristalls bis zum Ende seiner
-     * Zuendung.
-     */
     public static void openCrystalBlast(EnderCrystal crystal) {
         if (crystal == null) return;
 
@@ -253,10 +187,6 @@ public final class SelfOnlyExplosions {
         openBlast(crystal.getLocation(), owner, CRYSTAL_FUSE_MS);
     }
 
-    /**
-     * Laeuft eine geschuetzte Explosion ohne bekannten Ausloeser durch, wird
-     * auch derjenige geschuetzt, der sie ausgeloest hat. Einmal laut melden.
-     */
     private static void warnUnknownTrigger(String what) {
         if (warnedUnknownTrigger) return;
 
@@ -274,13 +204,6 @@ public final class SelfOnlyExplosions {
                 System.currentTimeMillis() + windowMs));
     }
 
-    /**
-     * Offene Explosion in der Naehe des Ortes. Fenster mit bekanntem
-     * Ausloeser gewinnen, damit nicht ein fremdes Fenster den Ausloeser
-     * verdeckt.
-     *
-     * @return null wenn dort gerade keine geschuetzte Explosion lief
-     */
     public static Blast nearBlast(Location location) {
         if (location == null) return null;
 
@@ -306,7 +229,6 @@ public final class SelfOnlyExplosions {
         return unknown;
     }
 
-    /** Raeumt abgelaufene Eintraege der Besitzer-Maps ab. */
     private static void sweep(long now) {
         blockOwners.entrySet().removeIf(entry -> entry.getValue().until() <= now);
         crystalOwners.entrySet().removeIf(entry -> entry.getValue().until() <= now);

@@ -10,15 +10,6 @@ import java.lang.reflect.Proxy;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/**
- * Optionale SimpleVoiceChat-Integration.
- *
- * <p>Die Voicechat-API ist bewusst keine Compile-Abhaengigkeit von
- * ProjectPlugin. Deshalb wird hier komplett ueber Reflection und einen
- * dynamischen Proxy gearbeitet. Ist voicechat nicht installiert oder nicht
- * aktiv, liefert {@link #install(BetterBanManager, ProjectPlugin)} einfach
- * {@code null} und der Rest von betterban funktioniert unveraendert.</p>
- */
 public final class VoiceChatHook {
 
     private static final String PACKAGE = "de.maxhenkel.voicechat.api";
@@ -54,15 +45,6 @@ public final class VoiceChatHook {
         this.voicechatLoader = voicechatLoader;
     }
 
-    /**
-     * Registriert betterban bei SimpleVoiceChat, falls das Plugin laeuft.
-     *
-     * <p>Die API-Klassen werden ueber den Klassenlader von voicechat geladen.
-     * Damit funktioniert die Integration auch dann, wenn das Spielplugin
-     * voicechat nicht als (soft)depend deklariert hat.</p>
-     *
-     * @return Hook oder {@code null}, wenn voicechat nicht verfuegbar ist
-     */
     public static VoiceChatHook install(BetterBanManager manager, ProjectPlugin plugin) {
         if (manager == null || plugin == null) {
             return null;
@@ -230,7 +212,7 @@ public final class VoiceChatHook {
                 player.sendActionBar(manager.messages().voiceBanMessage(manager.voiceBanEntry(uuid)));
             }
         } catch (Throwable ignored) {
-            // Voicechat-Events duerfen den Server nicht beeintraechtigen.
+            
         }
     }
 
@@ -246,10 +228,6 @@ public final class VoiceChatHook {
         }
     }
 
-    /**
-     * Wie im Original: Mikrofon-Pakete werden am Sender geprueft, Sound-Pakete
-     * am Empfaenger und Gruppen-Events an der betroffenen Verbindung.
-     */
     private static String connectionGetter(String eventName) {
         if ("MicrophonePacketEvent".equals(eventName)) {
             return "getSenderConnection";
@@ -262,7 +240,6 @@ public final class VoiceChatHook {
         return "getReceiverConnection";
     }
 
-    /** Schaltet die Voicechat-Verbindung eines Spielers stumm oder wieder frei. */
     public void setDisabled(UUID uuid, boolean disabled) {
         if (!available || serverApi == null || uuid == null) {
             return;

@@ -1,8 +1,4 @@
-/*
- * PlayerCache – einfacher TTL-Cache als Ersatz für Guava CacheBuilder
- * (aus dem Port des "Invsee"-Plugins, at.noahb.invsee, GPL-3.0).
- * Siehe LICENSE.md in diesem Repository.
- */
+
 package de.jakomi1.project.invsee.session;
 
 import org.bukkit.entity.Player;

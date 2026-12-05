@@ -21,13 +21,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Anzeige einer Sidebar (Scoreboard rechts) für alle Spieler.
- * <p>
- * Nutzt direkt die NMS-Pakete (wie {@code ScoreboardManager}), damit keine
- * Konflikte mit anderen Plugins entstehen, die das Bukkit-Scoreboard
- * (z.B. für Nametags/Teams) verwenden.
- */
 public final class SidebarManager implements Manager {
 
     private final ProjectServer server;
@@ -106,10 +99,6 @@ public final class SidebarManager implements Manager {
         return title;
     }
 
-    /**
-     * Setzt eine Zeile. Der Score bestimmt die Position: höhere Scores stehen
-     * weiter oben.
-     */
     public SidebarManager setLine(int score, Component line) {
         if (score < 0) return this;
 
@@ -126,9 +115,6 @@ public final class SidebarManager implements Manager {
         return this;
     }
 
-    /**
-     * Setzt eine Zeile von oben nach unten ({@code row} 1 = oberste Zeile).
-     */
     public SidebarManager line(int row, Component line) {
         return setLine(row, line);
     }
@@ -156,9 +142,6 @@ public final class SidebarManager implements Manager {
         return lines.size();
     }
 
-    /**
-     * Sendet die komplette Sidebar an einen Spieler.
-     */
     public SidebarManager sync(Player viewer) {
         if (viewer == null || !viewer.isOnline()) return this;
 
@@ -180,10 +163,6 @@ public final class SidebarManager implements Manager {
         return this;
     }
 
-    /**
-     * Entfernt die Sidebar beim Spieler (vermeidet, dass ein anderer
-     * Scoreboard-Anbieter die Pakete mehrfach sendet).
-     */
     public SidebarManager clear(Player viewer) {
         if (viewer == null) return this;
 

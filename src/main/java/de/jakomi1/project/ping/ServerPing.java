@@ -21,7 +21,6 @@ public class ServerPing {
         return this;
     }
 
-    /** Liefert die maximale Spieleranzahl dynamisch pro Ping. */
     public ServerPing maxPlayers(IntSupplier maxPlayersProvider) {
         pingListener.setMaxPlayersProvider(maxPlayersProvider);
         return this;
@@ -33,7 +32,6 @@ public class ServerPing {
         return this;
     }
 
-    /** Liefert die MOTD dynamisch pro Ping. */
     public ServerPing motd(Function<ServerListPingEvent, Component> motdProvider) {
         pingListener.setMotdProvider(motdProvider);
         return this;
@@ -44,7 +42,6 @@ public class ServerPing {
         return this;
     }
 
-    /** Entscheidet dynamisch pro Ping, ob die Online-Spieler versteckt werden. */
     public ServerPing hideOnlinePlayers(BooleanSupplier hideOnlinePlayersProvider) {
         pingListener.setHidePlayersProvider(hideOnlinePlayersProvider);
         return this;

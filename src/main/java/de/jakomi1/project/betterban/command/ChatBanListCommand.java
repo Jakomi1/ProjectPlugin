@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** {@code /chatbanlist} - zeigt alle aktiven Chat-Sperren. */
 public final class ChatBanListCommand extends BetterBanCommand {
 
     public ChatBanListCommand(BetterBanManager manager) {

@@ -10,11 +10,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
 
-/**
- * Merkt sich, welche Spieler den Server bereits betreten haben. Nur so kann
- * ein Ban auch fuer einen aktuell unbekannten Namen eindeutig zugeordnet
- * werden.
- */
 public final class HasJoinedTable extends Table<UUID, String> {
 
     public HasJoinedTable() {

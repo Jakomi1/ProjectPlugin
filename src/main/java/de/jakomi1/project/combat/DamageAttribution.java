@@ -16,25 +16,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Findet heraus, welcher Spieler einen Schaden tatsaechlich verursacht hat -
- * auch wenn der direkte Angreifer eine Entitaet ist.
- *
- * <p>Abgedeckt sind damit unter anderem normale Treffer, Pfeile, Traenke
- * (Wurf- und Schwebe-), TNT, Ketten-TNT, TNT-Minecarts, Feuerwerke, zaehme
- * Tiere sowie alles, was ueber eine {@link AreaEffectCloud} wirkt.
- *
- * <p>Zusaetzlich merkt sich die Klasse den zuletzt zugestellten Angreifer
- * kurzzeitig. Damit laesst sich auch Schaden abfangen, der erst sekunden-
- * spaeter als Folge einer PvP-Aktion entsteht (Feuer, Lava, Sturz, Gift),
- * ohne dass der Spieler mit deaktiviertem PvP darunter leidet.
- */
 public final class DamageAttribution {
 
-    /** Wie lange ein Angreifer fuer Folgeschaden als Verursacher gilt. */
     private static final long RECENT_WINDOW_MS = 5_000L;
 
-    /** Schutz gegen Zyklen bei verketteten TNT. */
     private static final int MAX_DEPTH = 4;
 
     private record RecentAttack(UUID attacker, long until) {
@@ -49,12 +34,6 @@ public final class DamageAttribution {
     private DamageAttribution() {
     }
 
-    /**
-     * Prueft ein Schadensereignis auf einen verantwortlichen Spieler.
-     *
-     * @return der verantwortliche Spieler oder null, wenn kein Spieler
-     *         beteiligt ist (Mob, Umwelt, ...)
-     */
     public static Player resolve(EntityDamageEvent event) {
         if (event == null) return null;
 
@@ -73,11 +52,6 @@ public final class DamageAttribution {
         return null;
     }
 
-    /**
-     * Merkt sich einen Angreifer fuer moegliche Folgeschaden. Wird nur
-     * aufgerufen, wenn der Treffer durch die PvP-Regeln tatsaechlich erlaubt
-     * wurde.
-     */
     public static void remember(Player attacker, Player victim) {
         if (attacker == null || victim == null || attacker.equals(victim)) return;
 
@@ -85,11 +59,6 @@ public final class DamageAttribution {
                 System.currentTimeMillis() + RECENT_WINDOW_MS));
     }
 
-    /**
-     * Letzter Angreifer innerhalb des Zeitfensters.
-     *
-     * @return null wenn keiner gemerkt wurde oder der Spieler offline ist
-     */
     public static Player recentAttacker(Player victim) {
         if (victim == null) return null;
 
@@ -110,10 +79,6 @@ public final class DamageAttribution {
         recentAttacks.remove(player.getUniqueId());
     }
 
-    /**
-     * Eine TNT-Minecart liefert ueber die API keine Quelle. Wer sie gezuendet
-     * hat, wird deshalb hier festgehalten.
-     */
     public static void rememberMinecartIgniter(Entity minecart, Player player) {
         if (minecart == null || player == null) return;
 

@@ -9,7 +9,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-/** {@code /kick <Spieler> [Grund]} - kickt einen online Spieler. */
 public final class KickCommand extends BetterBanCommand {
 
     public KickCommand(BetterBanManager manager) {
@@ -56,8 +55,7 @@ public final class KickCommand extends BetterBanCommand {
         manager.sendKickWebhook(target.getName(), executor, reason);
 
         sender.sendMessage(msg().success(target.getName() + " wurde von " + executor + " gekickt."));
-        // Kicks laufen ueber den Entity-Scheduler, damit sie auch unter Folia
-        // in der richtigen Region ausgefuehrt werden.
+        
         manager.server().scheduler().runEntity(target,
                 () -> target.kick(manager.messages().kickMessage(reason)));
 

@@ -10,7 +10,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.UUID;
 
-/** {@code /voiceunban <Spieler>} - hebt eine Voice-Sperre auf. */
 public final class VoiceUnbanCommand extends BetterBanCommand {
 
     public VoiceUnbanCommand(BetterBanManager manager) {

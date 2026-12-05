@@ -18,24 +18,8 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
-/**
- * Fuellt die Luecken, die reine Schadensereignisse nicht abdecken koennen.
- *
- * <ul>
- *   <li>End Crystals und Respawn Anchors bekommen beim Explodieren ein
- *       Zeitfenster, in dem nur der Ausloeser getroffen werden darf.</li>
- *   <li>Crystal- und Anker-Explosionen entzuenden Spieler ueber
- *       {@link EntityCombustByEntityEvent} - dieser Weg wird hier abgefangen.</li>
- *   <li>TNT-Minecarts geben ueber die API keine Quelle preis, deshalb wird
- *       der Zuender selbst gemerkt.</li>
- * </ul>
- */
 public final class ExplosionGuardListener extends EventListener {
 
-    /**
-     * Ein Respawn Anchor oder Bett explodiert als Block, ein End Crystal als
-     * Entitaet. Beides oeffnet dasselbe Zeitfenster.
-     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBlockExplode(BlockExplodeEvent event) {
         if (SelfOnlyExplosions.isRespawnBlock(event.getBlock())) {

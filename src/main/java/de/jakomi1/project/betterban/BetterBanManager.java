@@ -33,18 +33,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * BetterBan als Manager im ProjectPlugin-System.
- *
- * <p>Es gibt keine eigene Datenbank und keine eigene Permission-Verwaltung:
- * Bans liegen in ProjectPlugin-{@code Table}s, Befehle sind
- * {@link CustomCommand}s und die Freigabe laeuft ueber den
- * {@link de.jakomi1.permission.RoleManager}. Standardmaessig darf ab
- * {@link Role#SUPPORTER_PLUS} moderiert werden; die Konsole immer.</p>
- *
- * <p>Der Manager ist standardmaessig aktiv ({@link #defaultState()} true),
- * damit die Aufnahme in {@code ProjectServer.autoManagers} ausreicht.</p>
- */
 public final class BetterBanManager implements Manager {
 
     private final ProjectServer server;
@@ -103,13 +91,6 @@ public final class BetterBanManager implements Manager {
         return this;
     }
 
-    /**
-     * Versucht die optionale Voicechat-Integration zu installieren.
-     *
-     * <p>Wird auch vom {@link BetterBanListener} aufgerufen, wenn voicechat
-     * erst nach ProjectPlugin aktiviert wird. Ohne diesen Nachzieher waeren
-     * die Voice-Befehle bei einer spaeteren Lade-Reihenfolge nie verfuegbar.</p>
-     */
     public void tryInstallVoiceChat() {
         if (!enabled || voiceChatHook != null) {
             return;
@@ -122,13 +103,10 @@ public final class BetterBanManager implements Manager {
         }
     }
 
-    /** Wird gerufen, wenn voicechat deaktiviert wird. */
     public void onVoiceChatUnavailable() {
         voiceChatHook = null;
         voiceDisabled.clear();
 
-        // Die Voice-Befehle gehoeren zur Voicechat-Integration. Ohne diesen
-        // Schritt wuerden sie beim naechsten Aktivieren doppelt registriert.
         for (CustomCommand command : voiceCommands) {
             command.unregister(server.plugin());
             commands.remove(command);
@@ -186,7 +164,6 @@ public final class BetterBanManager implements Manager {
         return voiceChatHook;
     }
 
-    /** Wird vom {@link VoiceChatHook} aufgerufen, sobald voicechat bereit ist. */
     public void onVoiceChatReady() {
         enableVoiceCommands();
 
@@ -249,10 +226,6 @@ public final class BetterBanManager implements Manager {
         hasJoinedTable.register(server.plugin());
     }
 
-    // ---------------------------------------------------------------------
-    // Bans
-    // ---------------------------------------------------------------------
-
     public BanEntry banEntry(UUID uuid) {
         return active(banTable, uuid);
     }
@@ -295,10 +268,6 @@ public final class BetterBanManager implements Manager {
         clearExpired(banTable);
     }
 
-    // ---------------------------------------------------------------------
-    // Chat-Bans
-    // ---------------------------------------------------------------------
-
     public BanEntry chatBanEntry(UUID uuid) {
         return active(chatBanTable, uuid);
     }
@@ -340,10 +309,6 @@ public final class BetterBanManager implements Manager {
     public void clearExpiredChatBans() {
         clearExpired(chatBanTable);
     }
-
-    // ---------------------------------------------------------------------
-    // Voice-Bans
-    // ---------------------------------------------------------------------
 
     public BanEntry voiceBanEntry(UUID uuid) {
         BanEntry entry = active(voiceBanTable, uuid);
@@ -398,7 +363,6 @@ public final class BetterBanManager implements Manager {
         clearExpired(voiceBanTable);
     }
 
-    /** Schaltet die Voicechat-Verbindung passend zum aktuellen Voice-Ban. */
     public void refreshVoiceDisabled(UUID uuid) {
         if (voiceChatHook == null || uuid == null) {
             return;
@@ -422,24 +386,10 @@ public final class BetterBanManager implements Manager {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Spieler-Tracking
-    // ---------------------------------------------------------------------
-
     public boolean hasJoined(UUID uuid) {
         return uuid != null && hasJoinedTable.containsKey(uuid);
     }
 
-    /**
-     * Loest einen Spielernamen ohne blockierende Mojang-Abfrage auf.
-     *
-     * <p>Reihenfolge: bereits verbundene Spieler ({@code has_joined}), dann
-     * online Spieler und zuletzt der lokale Mojang-Cache von Paper. Nur wenn
-     * all das fehlschlaegt, wird die Eingabe als UUID interpretiert. Dadurch
-     * blockiert kein Befehl den Server-Thread.</p>
-     *
-     * @return UUID oder {@code null}, wenn der Name unbekannt ist
-     */
     public UUID uuidOf(String name) {
         if (name == null || name.isBlank()) {
             return null;
@@ -456,8 +406,7 @@ public final class BetterBanManager implements Manager {
         Player online = Bukkit.getPlayerExact(trimmed);
 
         if (online != null) {
-            // Nach einem Reload koennen Spieler online sein, ohne dass sie in
-            // dieser Server-Session bereits erfasst wurden.
+            
             if (!hasJoinedTable.containsKey(online.getUniqueId())) {
                 markJoined(online.getUniqueId(), online.getName());
             }
@@ -468,9 +417,7 @@ public final class BetterBanManager implements Manager {
         OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(trimmed);
 
         if (cached != null) {
-            // Der lokale Mojang-Cache enthaelt nur Spieler, die den Server
-            // bereits betreten haben. Damit ist ein Ban auch direkt nach der
-            // Integration moeglich, ohne dass der Spieler erneut joinen muss.
+            
             if (!hasJoinedTable.containsKey(cached.getUniqueId())) {
                 markJoined(cached.getUniqueId(), trimmed);
             }
@@ -533,11 +480,6 @@ public final class BetterBanManager implements Manager {
         return names;
     }
 
-    // ---------------------------------------------------------------------
-    // Freigabe und Webhook
-    // ---------------------------------------------------------------------
-
-    /** Konsole immer, Spieler ab der konfigurierten Rolle. */
     public boolean canModerate(CommandSender sender) {
         if (!(sender instanceof Player player)) {
             return true;
@@ -559,7 +501,6 @@ public final class BetterBanManager implements Manager {
         return sender instanceof Player player ? player.getName() : "Konsole";
     }
 
-    /** Setzt den Discord-Webhook; {@code null}/leer deaktiviert den Versand. */
     public BetterBanManager webhook(String webhookUrl) {
         this.webhookUrl = webhookUrl == null || webhookUrl.isBlank() ? null : webhookUrl;
         return this;
@@ -685,10 +626,6 @@ public final class BetterBanManager implements Manager {
                 .replace("\r", "\\r")
                 .replace("\t", "\\t");
     }
-
-    // ---------------------------------------------------------------------
-    // Interne Helfer
-    // ---------------------------------------------------------------------
 
     private BanEntry active(AbstractBanTable table, UUID uuid) {
         if (uuid == null) {

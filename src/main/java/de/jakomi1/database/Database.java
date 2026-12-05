@@ -49,10 +49,6 @@ public final class Database {
         startAutoFlush();
     }
 
-    /**
-     * Aktiviert oder deaktiviert das periodische Speichern aller veränderten
-     * Tabellen. Standard: aktiviert.
-     */
     public Database autoFlush(boolean autoFlush) {
         this.autoFlush = autoFlush;
         startAutoFlush();
@@ -81,10 +77,6 @@ public final class Database {
         return scheduler;
     }
 
-    /**
-     * Stößt einen vollständigen Flush aller Tabellen außerhalb des aktuellen
-     * Threads an (asynchroner Scheduler, auf Folia und Paper verfügbar).
-     */
     public void flushAllAsync() {
         scheduler.runAsync(this::flushAll);
     }

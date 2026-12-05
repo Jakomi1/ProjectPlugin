@@ -5,17 +5,6 @@ import de.jakomi1.project.ProjectServer;
 import org.bukkit.Material;
 import org.bukkit.entity.ItemFrame;
 
-/**
- * Schaltet Item-Frames per Werkzeug um: fest/frei und sichtbar/unsichtbar.
- *
- * <p>Standardmaessig wird mit einer Schere und geduckt rechtsgeklickt. Beide
- * Eigenschaften lassen sich abschalten, damit etwa nur die Sichtbarkeit oder
- * nur die Fixierung umgeschaltet wird. Welches Werkzeug noetig ist, laesst
- * sich ueber {@link #tool(Material)} aendern.
- *
- * <p>Der Manager ist opt-in ({@link #defaultState()} ist {@code false}):
- * Erst ein {@link #enable()} registriert den Listener.
- */
 public final class InteractManager implements Manager {
 
     private final ProjectServer server;
@@ -70,7 +59,6 @@ public final class InteractManager implements Manager {
         return server;
     }
 
-    /** Werkzeug, mit dem getoggelt wird. Vorgabe ist die Schere. */
     public InteractManager tool(Material tool) {
         this.tool = tool == null ? Material.SHEARS : tool;
         return this;
@@ -80,7 +68,6 @@ public final class InteractManager implements Manager {
         return tool;
     }
 
-    /** Muss der Spieler beim Toggeln anschleichen? Vorgabe: ja. */
     public InteractManager requireSneaking(boolean requireSneaking) {
         this.requireSneaking = requireSneaking;
         return this;
@@ -90,7 +77,6 @@ public final class InteractManager implements Manager {
         return requireSneaking;
     }
 
-    /** Soll der "fixiert"-Status umgeschaltet werden? Vorgabe: ja. */
     public InteractManager toggleFixed(boolean toggleFixed) {
         this.toggleFixed = toggleFixed;
         return this;
@@ -100,7 +86,6 @@ public final class InteractManager implements Manager {
         return toggleFixed;
     }
 
-    /** Soll die Sichtbarkeit umgeschaltet werden? Vorgabe: ja. */
     public InteractManager toggleVisible(boolean toggleVisible) {
         this.toggleVisible = toggleVisible;
         return this;
@@ -110,11 +95,6 @@ public final class InteractManager implements Manager {
         return toggleVisible;
     }
 
-    /**
-     * Wendet die konfigurierten Umschaltungen auf einen Item Frame an.
-     *
-     * @return true, wenn mindestens ein Wert geaendert wurde
-     */
     public boolean toggle(ItemFrame frame) {
         if (frame == null) return false;
 

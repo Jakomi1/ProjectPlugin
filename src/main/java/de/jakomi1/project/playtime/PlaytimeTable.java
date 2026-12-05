@@ -13,20 +13,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Persistierte Spielzeit aller Spieler.
- *
- * <p>Schluessel ist die UUID, damit ein Namenswechsel keinen neuen Eintrag
- * erzeugt und {@code /playtime} auch offline verlaesslich funktioniert. Der
- * Name liegt als eigene Spalte daneben und dient ausschliesslich der
- * Anzeige und den Tab-Vorschlaegen.
- *
- * <p>Die Tabelle haelt ihren Inhalt bereits im Speicher, Abfragen kosten
- * deshalb keinen Datenbankzugriff.
- */
 public final class PlaytimeTable extends Table<UUID, PlaytimeTable.PlaytimeEntry> {
 
-    /** Cache fuer die Namenssuche, damit Tab-Vorschlaege nicht linear sind. */
     private static final Map<String, UUID> idsByName = new ConcurrentHashMap<>();
 
     public PlaytimeTable() {
@@ -73,8 +61,7 @@ public final class PlaytimeTable extends Table<UUID, PlaytimeTable.PlaytimeEntry
     @Override
     protected void onPut(UUID key, PlaytimeEntry value, PlaytimeEntry previous) {
         if (previous != null && previous.name() != null) {
-            // Bei einem Namenswechsel darf der alte Name nicht weiter
-            // auf die UUID zeigen, sonst liefert /playtime den falschen.
+            
             idsByName.remove(previous.name().toLowerCase(Locale.ROOT));
         }
 
@@ -88,9 +75,6 @@ public final class PlaytimeTable extends Table<UUID, PlaytimeTable.PlaytimeEntry
         idsByName.remove(removed.name().toLowerCase(Locale.ROOT));
     }
 
-    /**
-     * Spielzeit eines Spielers, oder null wenn er nie auf dem Server war.
-     */
     public PlaytimeEntry entry(String name) {
         if (name == null || name.isBlank()) return null;
 
@@ -100,14 +84,12 @@ public final class PlaytimeTable extends Table<UUID, PlaytimeTable.PlaytimeEntry
         return get(uuid);
     }
 
-    /** Ist der Name ueberhaupt bekannt? Klauft nicht die ganze Liste ab. */
     public boolean hasName(String name) {
         if (name == null || name.isBlank()) return false;
 
         return idsByName.containsKey(name.toLowerCase(Locale.ROOT));
     }
 
-    /** UUID zu einem Anzeigenamen, oder null wenn unbekannt. */
     public UUID uuidOf(String name) {
         if (name == null || name.isBlank()) return null;
 
@@ -120,11 +102,6 @@ public final class PlaytimeTable extends Table<UUID, PlaytimeTable.PlaytimeEntry
         idsByName.put(name.toLowerCase(Locale.ROOT), uuid);
     }
 
-    /**
-     * @param name     Anzeigename
-     * @param seconds  Spielzeit in Sekunden
-     * @param lastSeen Zeitpunkt des letzten Besuchs in Millisekunden
-     */
     public record PlaytimeEntry(String name, long seconds, long lastSeen) {
     }
 }

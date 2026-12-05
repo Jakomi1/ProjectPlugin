@@ -6,13 +6,6 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-/**
- * Reicht die Join-/Quit-Ereignisse an den {@link JoinManager} weiter.
- *
- * <p>Der Listener enthaelt bewusst keine eigene Logik: Alles laeuft ueber
- * den Manager, damit ein Projekt nur konfigurieren muss und die Reihenfolge
- * an genau einer Stelle festgelegt ist.
- */
 public final class JoinListener extends EventListener {
 
     private final JoinManager manager;

@@ -81,11 +81,6 @@ public final class DimensionBuilder {
         this.path = path;
     }
 
-    /**
-     * Erzeugt einen Builder ohne {@link DimensionManager}. Die Definition kann
-     * anschliessend ueber {@link #build()} in einem eigenen Datapack
-     * (z. B. {@code DatapackBundle}) verwendet werden.
-     */
     public static DimensionBuilder standalone(String namespace, String path) {
         return new DimensionBuilder(null, namespace, path);
     }
@@ -449,12 +444,6 @@ public final class DimensionBuilder {
         return tag(namespace + ":" + tag);
     }
 
-    /**
-     * Fuegt ein zusaetzliches Environment-Attribute hinzu. Damit koennen
-     * projektspezifische Werte (z. B. End-Farben oder Hintergrundmusik) in den
-     * generierten Dimension-Type geschrieben werden, ohne die Standardwerte
-     * des Builders zu aendern.
-     */
     public DimensionBuilder attribute(String key, JsonElement value) {
         if (key != null && value != null) {
             attributes.put(key, value);

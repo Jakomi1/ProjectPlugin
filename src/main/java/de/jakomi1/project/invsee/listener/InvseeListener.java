@@ -1,11 +1,4 @@
-/*
- * InvseeListener – Port des InventoryListener aus dem Plugin "Invsee".
- * Original: at.noahb.invsee (Autor: MCmitNoah), GNU General Public License v3.0 (GPL-3.0).
- * Siehe LICENSE.md in diesem Repository.
- *
- * Geändert von Jakomi1 (08.08.2026) für ProjectPlugin: an die Library-Architektur
- * angepasst, auf Paper 26.2 aktualisiert, MaterialTags durch ItemCategories ersetzt.
- */
+
 package de.jakomi1.project.invsee.listener;
 
 import de.jakomi1.project.invsee.InvseeManager;

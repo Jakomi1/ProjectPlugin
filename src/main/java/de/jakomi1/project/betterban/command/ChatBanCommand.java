@@ -11,7 +11,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.UUID;
 
-/** {@code /chatban <Spieler> <Dauer|permanent> [Grund]} - Chat-Sperre. */
 public final class ChatBanCommand extends BetterBanCommand {
 
     public ChatBanCommand(BetterBanManager manager) {

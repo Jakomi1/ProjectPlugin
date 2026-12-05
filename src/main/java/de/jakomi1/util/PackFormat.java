@@ -4,14 +4,6 @@ import org.bukkit.Bukkit;
 
 import java.lang.reflect.Method;
 
-/**
- * Ermittelt das aktuelle Data-Pack-Format der laufenden Serverversion.
- * <p>
- * Die Datapack-Formatnummer hat sich von Version zu Version geändert (z.B.
- * 61 in 1.20.5/1.20.6, 107 in 1.21.5, ...). Statt einen festen Wert zu
- * schreiben, wird die Nummer zur Laufzeit aus der Server-API abgeleitet und
- * nur bei einem Fehler auf einen bekannten Fallback zurückgegriffen.
- */
 public final class PackFormat {
 
     private static final int FALLBACK = 107;
@@ -29,7 +21,7 @@ public final class PackFormat {
         try {
             bukkitVersion = Bukkit.getBukkitVersion();
         } catch (Throwable ignored) {
-            // In der Paper-Bootstrap-Phase ist der Server noch nicht gesetzt.
+            
         }
 
         Integer fromVersion = fromVersionString(bukkitVersion);

@@ -307,7 +307,6 @@ public class ProjectServer {
         return betterBanManager;
     }
 
-    /** Kurzform fuer {@link #betterBan()}. */
     public BetterBanManager bans() {
         return betterBanManager;
     }

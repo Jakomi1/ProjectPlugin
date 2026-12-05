@@ -8,29 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Buendelt die generischen Aufgaben beim Beitritt und Verlassen eines
- * Spielers und bietet Platz fuer projektspezifisches Verhalten.
- *
- * <p>Der Manager uebernimmt genau die Aufgaben, die fuer jedes Projekt gleich
- * sind und nur aktivierte Manager betreffen:
- *
- * <ul>
- *     <li><b>Beitritt:</b> Rollen-Permissions anwenden, Tab-Liste
- *         aktualisieren, Nametags neu sortieren und die Spielzeit
- *         erfassen.</li>
- *     <li><b>Verlassen:</b> Spielzeit sofort speichern und Nametags neu
- *         sortieren.</li>
- * </ul>
- *
- * <p>Projektspezifisches Verhalten - etwa Welt-Regeln, Owner-Erzwingung,
- * Teleport beim ersten Beitritt - wird ueber {@link #onJoin(Consumer)}
- * registriert. Die Haken laufen <b>vor</b> den generischen Aufgaben, damit
- * eine dort gesetzte Rolle bereits in Tab-Liste und Nametags sichtbar ist.
- *
- * <p>Der Manager ist opt-in ({@link #defaultState()} ist {@code false}):
- * Erst ein {@link #enable()} registriert den Listener.
- */
 public final class JoinManager implements Manager {
 
     private final ProjectServer server;
@@ -82,11 +59,6 @@ public final class JoinManager implements Manager {
         return server;
     }
 
-    /**
-     * Registriert eine projektspezifische Aufgabe fuer den Beitritt. Mehrere
-     * Haken laufen in der Reihenfolge ihrer Registrierung, jeweils vor den
-     * generischen Aufgaben.
-     */
     public JoinManager onJoin(Consumer<Player> handler) {
         if (handler != null) {
             joinHandlers.add(handler);
@@ -95,11 +67,6 @@ public final class JoinManager implements Manager {
         return this;
     }
 
-    /**
-     * Registriert eine projektspezifische Aufgabe fuer das Verlassen. Mehrere
-     * Haken laufen in der Reihenfolge ihrer Registrierung, jeweils vor den
-     * generischen Aufgaben.
-     */
     public JoinManager onQuit(Consumer<Player> handler) {
         if (handler != null) {
             quitHandlers.add(handler);
@@ -108,7 +75,6 @@ public final class JoinManager implements Manager {
         return this;
     }
 
-    /** Wird vom {@link JoinListener} aufgerufen. */
     public void handleJoin(Player player) {
         if (player == null) return;
 
@@ -119,7 +85,6 @@ public final class JoinManager implements Manager {
         applyJoinDefaults(player);
     }
 
-    /** Wird vom {@link JoinListener} aufgerufen. */
     public void handleQuit(Player player) {
         if (player == null) return;
 

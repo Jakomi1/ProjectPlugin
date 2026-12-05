@@ -12,21 +12,6 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
-/**
- * Protokolliert ausgefuehrte Befehle und kann bestimmte davon unterbinden.
- *
- * <p>Der Manager ist bewusst opt-in ({@link #defaultState()} false): Ohne
- * {@code enable()} passiert nichts. Beim Aktivieren wird die Tabelle
- * registriert und der Listener eingehaengt.
- *
- * <p>Blockierte Befehle werden per Praefix verglichen, damit auch
- * {@code bukkit:} &amp; Co. erfasst werden. Spielern wird bei einem Treffer der
- * Befehl verworfen, der Konsole nur eine feste Auswahl.
- *
- * <p>Ist eine Benachrichtigung eingerichtet, erhalten passende Empfaenger eine
- * Nachricht. Format und Empfaenger bleiben dem Aufrufer ueberlassen, damit die
- * Library keine Textvorgaben macht.
- */
 public final class CommandLogManager implements Manager {
 
     private final ProjectServer server;
@@ -80,9 +65,6 @@ public final class CommandLogManager implements Manager {
         return false;
     }
 
-    /**
-     * Verwirft bei Spielern jeden Befehl, der mit einem der Praefixe beginnt.
-     */
     public CommandLogManager blockPlayer(String... prefixes) {
         if (prefixes != null) {
             for (String prefix : prefixes) {
@@ -94,10 +76,6 @@ public final class CommandLogManager implements Manager {
         return this;
     }
 
-    /**
-     * Verwirft bei der Konsole jeden Befehl, dessen Name exakt einem der
-     * Eintraege entspricht.
-     */
     public CommandLogManager blockConsole(String... commands) {
         if (commands != null) {
             for (String command : commands) {
@@ -109,19 +87,11 @@ public final class CommandLogManager implements Manager {
         return this;
     }
 
-    /** Traeger dieses Scoreboard-Tags loesen keine Benachrichtigung aus. */
     public CommandLogManager silentTag(String tag) {
         this.silentTag = tag == null || tag.isBlank() ? null : tag;
         return this;
     }
 
-    /**
-     * Empfaenger und Format der Benachrichtigung.
-     *
-     * @param recipients wer benachrichtigt wird (der Ausfuehrer ausgenommen)
-     * @param format     erzeugt die Nachricht aus Ausfuehrer und rohem Befehl;
-     *                   {@code null} unterdrueckt die Zustellung
-     */
     public CommandLogManager notify(Predicate<Player> recipients,
                                     BiFunction<Player, String, Component> format) {
         this.notifyRecipients = recipients == null ? player -> false : recipients;
@@ -149,7 +119,6 @@ public final class CommandLogManager implements Manager {
         return silentTag != null && player != null && player.getScoreboardTags().contains(silentTag);
     }
 
-    /** Schreibt einen Eintrag, sofern die Tabelle registriert ist. */
     public void log(String player, String command) {
         CommandLogTable log = table();
         if (log == null) return;
@@ -158,7 +127,6 @@ public final class CommandLogManager implements Manager {
         log.put(now + "_" + player, new CommandLogTable.CommandLogEntry(player, command, now));
     }
 
-    /** Stellt die Benachrichtigung an alle passenden Empfaenger zu. */
     public void notifyAdmins(Player sender, String message) {
         if (sender == null) return;
         if (isSilent(sender)) return;

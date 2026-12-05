@@ -10,11 +10,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-/**
- * Schaltet den {@link SilentManager#tag() Silent-Tag} des ausfuehrenden
- * Spielers um. Die Wirkung - Chat ausblenden, Befehls-Meldungen unterdruecken -
- * liegt bei den jeweiligen Managern.
- */
 public final class SilentCommand implements CustomCommand {
 
     private final SilentManager manager;

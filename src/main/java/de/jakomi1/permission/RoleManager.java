@@ -154,17 +154,11 @@ public final class RoleManager implements Manager {
         return permissionPrefix;
     }
 
-    /**
-     * Registriert einen Callback, der nach jeder Rollenaenderung eines
-     * online Spielers auf dem Haupt-Thread laeuft. Darueber zieht ein Projekt
-     * beispielsweise die Tab-Sortierung oder den Op-Status nach.
-     */
     public RoleManager onChange(Consumer<Player> listener) {
         this.changeListener = listener;
         return this;
     }
 
-    /** Bestimmt, ob {@code /role} beim Aktivieren registriert wird. */
     public RoleManager command(boolean register) {
         this.registerCommand = register;
         return this;
@@ -182,10 +176,6 @@ public final class RoleManager implements Manager {
         return this;
     }
 
-    /**
-     * Permission, die {@code /role} verlangt. Ohne eigene Angabe die
-     * OWNER-Permission aus dem gesetzten {@link #permissionPrefix()}.
-     */
     public String commandPermission() {
         if (commandPermission != null) {
             return commandPermission;
@@ -194,11 +184,6 @@ public final class RoleManager implements Manager {
         return Role.OWNER.permission(permissionPrefix);
     }
 
-    /**
-     * Ab dieser Rolle werden Spieler beim Anwenden der Rollen als Operator
-     * gesetzt. Voreinstellung ist {@link Role#OWNER}; mit {@link Role#ADMIN}
-     * sind etwa Admins und Owner immer Op.
-     */
     public RoleManager opRole(Role role) {
         this.opRole = role != null ? role : Role.OWNER;
 
@@ -223,7 +208,6 @@ public final class RoleManager implements Manager {
         return rolePermissions;
     }
 
-    /** Offene Rollen-Vergaben fuer noch nie verbundene Spieler. */
     public PendingRoleTable pendingRoles() {
         initializeTables();
         return pendingRoles;
@@ -308,16 +292,6 @@ public final class RoleManager implements Manager {
         return this;
     }
 
-    /**
-     * Wendet eine beim ersten Beitritt geparkte Rollen-Vergabe an.
-     *
-     * <p>Wird von {@link RolePlayerListener} aufgerufen, bevor die normale
-     * Rolle geladen wird. Eine geparkte Rolle ist eine echte Override-Rolle
-     * und ueberlebt das Standard-Rollen-System, bis sie ueber
-     * {@code /role remove} wieder entfernt wird.
-     *
-     * @return die vergebene Rolle, oder null, wenn nichts geparkt war
-     */
     public Role applyPendingRole(Player player) {
         if (player == null) {
             return null;
@@ -418,13 +392,6 @@ public final class RoleManager implements Manager {
         return this;
     }
 
-    /**
-     * Vergibt zusaetzliche Fremd-Plugin-Permissions an alle Rollen, deren
-     * {@link Role#priority() Prioritaet} mindestens der uebergebenen
-     * entspricht. So gilt "ab Stufe X" unabhaengig von der Eltern-Kette der
-     * Rollen. Die Permissions werden bei jedem {@link #apply(Player)} neu
-     * gesetzt und beim Quit ueber {@link #cleanup(Player)} entfernt.
-     */
     public RoleManager grant(Role minimumRole, List<String> permissions) {
         if (minimumRole == null || permissions == null || permissions.isEmpty()) {
             return this;
@@ -664,9 +631,6 @@ public final class RoleManager implements Manager {
             return;
         }
 
-        // Bei Folia laeuft der Rollenwechsel auf dem Region-Thread. Der
-        // Callback soll aber wie ein normaler Befehl auf dem Haupt-Thread
-        // laufen (Tab-Refresh, Op-Sync), deshalb wird er dort geplant.
         server.scheduler().runEntity(player, () -> {
             if (player.isOnline()) {
                 listener.accept(player);

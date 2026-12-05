@@ -14,22 +14,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Steuert den Zustand des Servers zusammen mit der Worldborder.
- *
- * <p>{@code stop} sperrt die Welt auf {@link StateSettings#LOCKED_BORDER_SIZE}
- * Durchmesser ein und laesst nur noch die Rollen herein, die die Einstellungen
- * des Zustands erlauben. Dabei werden alle Spielerdaten geloescht - bis auf die
- * Tabellen, aus denen die Library Whitelist, Rollen und Serverzustand zieht -
- * und die Weltzeit auf {@link de.jakomi1.project.worldcycle.WorldCycleManager#lockedTime()}
- * fixiert. {@code open} hebt die Join-Sperre auf, die Border bleibt klein.
- * Erst {@code start} laesst den Countdown laufen und setzt am Ende die grosse
- * Border.
- *
- * <p>Name, Aliase und Permission kommen aus dem {@link StateManager}, damit
- * jedes Projekt seinen eigenen Befehlsnamen behaelt. Die Texte sind bewusst
- * zentral, weil ein gestoppter Server immer dieselbe Ansage braucht.
- */
 public final class StateCommand implements CustomCommand {
 
     private static final List<String> OPTIONS = List.of("start", "stop", "open", "status");

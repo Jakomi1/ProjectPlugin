@@ -36,10 +36,6 @@ public final class GlobalSettingsTable extends KeyValueTable<String, String> {
         setServerState(getServerState().next());
     }
 
-    /**
-     * Gesperrte Dimensionen. Wird als kommaseparierte Liste in einer Zeile
-     * abgelegt, damit der Sperrzustand einen Server-Neustart ueberlebt.
-     */
     public Set<String> getDisabledDimensions() {
         Set<String> dimensions = new LinkedHashSet<>();
 

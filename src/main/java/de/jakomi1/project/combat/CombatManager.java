@@ -22,22 +22,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
-/**
- * Zentraler Kampf-Manager: Kampf-Tag, PvP-Schalter, Schadensregeln und
- * geschuetzte Zonen an einer Stelle.
- *
- * <p>Der Kampf-Tag ({@link #mark(Player)}) haelt fest, wer gerade kaempft, und
- * dient der Kampf-Log-Erkennung. Der PvP-Schalter entspricht der Mechanik aus
- * CrackedAttack: ein Tag {@code pvp} zeigt an, ob der Spieler kaempfen darf,
- * und bleibt ueber Neustarts erhalten. Die 20 Minuten sind keine Kampfsperre,
- * sondern eine Aenderungshinderung - wer PvP einschaltet oder kaempft, kann es
- * 20 Minuten lang nicht mehr abschalten.
- *
- * <p>Zonen und Texte bleiben dem Aufrufer ueberlassen:
- * {@link #safeZone(Predicate)} (kein Schaden),
- * {@link #protectedZone(Predicate)} (kein PvP) und
- * {@link #messages(BiFunction)}.
- */
 public final class CombatManager implements Manager {
 
     private static final long DEFAULT_DURATION_MS = 20 * 60 * 1000L;
@@ -111,10 +95,6 @@ public final class CombatManager implements Manager {
     public ProjectServer server() {
         return server;
     }
-
-    // ------------------------------------------------------------------
-    // Kampf-Tag
-    // ------------------------------------------------------------------
 
     public CombatManager duration(Duration duration) {
         if (duration != null && !duration.isZero() && !duration.isNegative()) {
@@ -279,11 +259,6 @@ public final class CombatManager implements Manager {
         }
     }
 
-    // ------------------------------------------------------------------
-    // PvP-Schalter
-    // ------------------------------------------------------------------
-
-    /** Tag, das anzeigt, ob ein Spieler PvP aktiviert hat. */
     public CombatManager pvpTag(String tag) {
         if (tag != null && !tag.isBlank()) {
             this.pvpTag = tag;
@@ -295,7 +270,6 @@ public final class CombatManager implements Manager {
         return pvpTag;
     }
 
-    /** Dauer der Aenderungshinderung nach einem PvP-Kontakt. */
     public CombatManager pvpLock(Duration duration) {
         if (duration != null && !duration.isZero() && !duration.isNegative()) {
             this.pvpLockMs = duration.toMillis();
@@ -307,12 +281,10 @@ public final class CombatManager implements Manager {
         return pvpLockMs;
     }
 
-    /** Steht der PvP-Schalter des Spielers auf an? */
     public boolean pvpEnabled(Player player) {
         return player != null && player.getScoreboardTags().contains(pvpTag);
     }
 
-    /** Setzt das Tag und startet die Aenderungshinderung. */
     public CombatManager activatePvp(Player player) {
         if (player == null) return this;
 
@@ -321,7 +293,6 @@ public final class CombatManager implements Manager {
         return this;
     }
 
-    /** Nimmt das Tag und loescht eine laufende Aenderungshinderung. */
     public CombatManager deactivatePvp(Player player) {
         if (player == null) return this;
 
@@ -330,7 +301,6 @@ public final class CombatManager implements Manager {
         return this;
     }
 
-    /** Kehrt den PvP-Zustand um. */
     public boolean togglePvp(Player player) {
         if (player == null) return false;
 
@@ -343,12 +313,6 @@ public final class CombatManager implements Manager {
         return true;
     }
 
-    /**
-     * Nach einem Tod wird PvP abgeschaltet und die Aenderungshinderung
-     * geloescht.
-     *
-     * @return true, wenn PvP davor aktiv war
-     */
     public boolean resetAfterDeath(Player player) {
         if (player == null) return false;
 
@@ -358,7 +322,6 @@ public final class CombatManager implements Manager {
         return wasActive;
     }
 
-    /** Setzt bzw. erneuert die Aenderungshinderung. */
     public CombatManager markPvp(Player player) {
         if (player == null) return this;
 
@@ -369,12 +332,10 @@ public final class CombatManager implements Manager {
         return this;
     }
 
-    /** Laeuft gerade die Aenderungshinderung? */
     public boolean pvpLocked(Player player) {
         return remainingPvpLock(player) > 0L;
     }
 
-    /** Restzeit der Aenderungshinderung in Millisekunden, 0 wenn frei. */
     public long remainingPvpLock(Player player) {
         if (player == null) return 0L;
 
@@ -399,7 +360,6 @@ public final class CombatManager implements Manager {
         return remaining;
     }
 
-    /** Restzeit als lesbarer Text, oder null wenn frei. */
     public String remainingPvpLockText(Player player) {
         long remaining = remainingPvpLock(player);
         if (remaining <= 0L) return null;
@@ -413,7 +373,6 @@ public final class CombatManager implements Manager {
         return minutes + " Minuten";
     }
 
-    /** Uebernimmt den gespeicherten Zeitstempel nach einem Join. */
     public void handlePvpJoin(Player player) {
         if (player == null) return;
 
@@ -423,7 +382,6 @@ public final class CombatManager implements Manager {
         pvpUntil.put(player.getUniqueId(), stored[0] + pvpLockMs);
     }
 
-    /** Vergisst die Laufzeitdaten, etwa beim Quit. */
     public void forgetPvp(Player player) {
         if (player != null) {
             pvpUntil.remove(player.getUniqueId());
@@ -443,11 +401,6 @@ public final class CombatManager implements Manager {
         return new NamespacedKey(id != null && !id.isBlank() ? id : "projectplugin", "last_pvp_time");
     }
 
-    // ------------------------------------------------------------------
-    // Zonen
-    // ------------------------------------------------------------------
-
-    /** Zone, in der gar kein Schaden durchkommt. */
     public CombatManager safeZone(Predicate<Location> predicate) {
         this.safeZone = predicate == null ? location -> false : predicate;
         return this;
@@ -457,7 +410,6 @@ public final class CombatManager implements Manager {
         return location != null && safeZone.test(location);
     }
 
-    /** Zone, in der nicht gekaempft werden darf. */
     public CombatManager protectedZone(Predicate<Location> predicate) {
         this.protectedZone = predicate == null ? location -> false : predicate;
         return this;
@@ -471,18 +423,9 @@ public final class CombatManager implements Manager {
         return entity != null && isProtectedZone(entity.getLocation());
     }
 
-    // ------------------------------------------------------------------
-    // Explosionen
-    // ------------------------------------------------------------------
-
-    /** Merkt sich, wer einen Respawn Anchor benutzt hat. */
     public void trackAnchor(Player player, Block block) {
         SelfOnlyExplosions.trackAnchor(player, block);
     }
-
-    // ------------------------------------------------------------------
-    // Texte
-    // ------------------------------------------------------------------
 
     public CombatManager messages(BiFunction<PvpMessage, Player, Component> resolver) {
         if (resolver != null) {
@@ -491,7 +434,6 @@ public final class CombatManager implements Manager {
         return this;
     }
 
-    /** Fertiger Text fuer einen Baustein, mit Rueckfall auf die Standardtexte. */
     public Component message(PvpMessage type, Player player) {
         Component result = messageResolver.apply(type, player);
         return result != null ? result : defaultMessage(type, player);
@@ -521,7 +463,6 @@ public final class CombatManager implements Manager {
         return result != null ? result : fallback;
     }
 
-    /** Actionbar-Hinweis aus dem Textbaustein. */
     public void actionBar(Player player, PvpMessage type) {
         if (player == null) return;
 
@@ -531,7 +472,6 @@ public final class CombatManager implements Manager {
         }
     }
 
-    /** Chat-Nachricht mit Plugin-Praefix aus dem Textbaustein. */
     public void chatMessage(Player player, PvpMessage type) {
         if (player == null) return;
 

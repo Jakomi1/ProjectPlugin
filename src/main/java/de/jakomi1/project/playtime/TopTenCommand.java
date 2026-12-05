@@ -11,14 +11,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * Zeigt die zehn Spieler mit der meisten Spielzeit.
- *
- * <p>Die Liste kommt aus einem fertigen Snapshot, der im Hintergrund
- * erneuert wird. Der Command selbst sortiert nichts und liest keine Datei
- * ein - frueher wurde fuer jeden bekannten Spieler die Spielerdatendatei
- * geladen, was bei vielen Spielern spuerbar laggte.
- */
 public final class TopTenCommand implements CustomCommand {
 
     private static final int LIMIT = 10;

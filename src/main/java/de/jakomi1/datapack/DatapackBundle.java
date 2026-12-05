@@ -14,15 +14,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Fasst mehrere {@link DatapackContentWriter} zu einem einzigen Datapack
- * zusammen.
- *
- * <p>Die einzelnen Writer duerfen keine eigene {@code pack.mcmeta} mehr
- * schreiben; diese wird zentral vom Bundle erzeugt. So koennen Biome,
- * Dimensionen und Enchantments in einem gemeinsamen Pack liegen, statt
- * mehrere konkurrierende Packs zu erzeugen.</p>
- */
 public final class DatapackBundle implements DatapackContentWriter {
 
     private static final Gson GSON = new GsonBuilder()
