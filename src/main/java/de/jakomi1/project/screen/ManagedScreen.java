@@ -1,6 +1,7 @@
 package de.jakomi1.project.screen;
 
 import org.bukkit.World;
+import org.bukkit.block.BlockFace;
 import org.bukkit.util.BlockVector;
 
 import java.awt.Color;
@@ -27,8 +28,10 @@ public final class ManagedScreen {
     private final World world;
 
     private final Set<UUID> spawnedViewers = ConcurrentHashMap.newKeySet();
+    private volatile Set<UUID> desiredViewers = Set.of();
     private final AtomicReference<ScreenFrame> pendingFrame = new AtomicReference<>();
     private final AtomicBoolean forceFullFrame = new AtomicBoolean();
+    private final AtomicBoolean geometryPending = new AtomicBoolean();
     private final AtomicBoolean destroyed = new AtomicBoolean();
     private final AtomicLong receivedFrames = new AtomicLong();
     private final AtomicLong renderedFrames = new AtomicLong();
@@ -37,6 +40,7 @@ public final class ManagedScreen {
     private final AtomicLong lastRenderNanos = new AtomicLong();
 
     private ScreenDisplay display;
+    private ScreenDefinition displayDefinition;
     private volatile String lastRenderError = "none";
     private volatile double effectiveFps;
     private volatile int maxDeltaMaps;
@@ -85,23 +89,16 @@ public final class ManagedScreen {
         if (value == null) {
             return;
         }
-        int previousWidth = width;
-        int previousHeight = height;
         definition = value;
         width = value.width();
         height = value.height();
         forceFullFrame.set(true);
         reloadPerformanceSettings();
 
-        ScreenDisplay currentDisplay = display;
-        ScreenEngine currentEngine = engine;
-        if (currentDisplay != null && currentEngine != null
-                && (previousWidth != width || previousHeight != height)) {
-            try {
-                currentEngine.resize(currentDisplay, width, height);
-            } catch (Throwable throwable) {
-                lastRenderError = throwable.getClass().getSimpleName();
-            }
+        ScreenDefinition rendered = displayDefinition;
+        if (display != null && rendered != null
+                && !rendered.hasSameDisplayGeometry(value)) {
+            geometryPending.set(true);
         }
     }
 
@@ -133,6 +130,7 @@ public final class ManagedScreen {
             ScreenDisplay created = currentEngine.create(definition);
             if (created != null) {
                 display = created;
+                displayDefinition = definition;
             }
             return created;
         } catch (Throwable throwable) {
@@ -217,10 +215,10 @@ public final class ManagedScreen {
         }
 
         World currentWorld = world;
-        ScreenDisplay currentDisplay = ensureDisplay();
         BlockVector location = definition.location();
 
         if (currentWorld == null || location == null) {
+            desiredViewers = Set.of();
             return;
         }
 
@@ -249,25 +247,18 @@ public final class ManagedScreen {
                 continue;
             }
             shouldSee.add(viewer.player());
-            if (spawnedViewers.add(viewer.player())) {
-                if (currentDisplay != null && engine != null) {
-                    engine.spawn(currentDisplay, viewer.player());
-                }
-            }
         }
 
-        Set<UUID> remove = new HashSet<>(spawnedViewers);
-        remove.removeAll(shouldSee);
-        for (UUID uuid : remove) {
-            if (currentDisplay != null && engine != null) {
-                engine.despawn(currentDisplay, uuid);
-            }
-            spawnedViewers.remove(uuid);
-        }
+        desiredViewers = Set.copyOf(shouldSee);
     }
 
     public void removeViewer(UUID playerId) {
-        spawnedViewers.remove(playerId);
+        if (playerId == null) {
+            return;
+        }
+        Set<UUID> next = new HashSet<>(desiredViewers);
+        next.remove(playerId);
+        desiredViewers = Set.copyOf(next);
     }
 
     public void offerFrame(ScreenFrame frame) {
@@ -292,8 +283,27 @@ public final class ManagedScreen {
     public void flushPendingFrame(long now) {
         if (destroyed.get()) {
             pendingFrame.set(null);
+            desiredViewers = Set.of();
             return;
         }
+
+        ScreenEngine currentEngine = engine;
+        ScreenDisplay currentDisplay = ensureDisplay();
+
+        if (currentDisplay == null || currentEngine == null) {
+            return;
+        }
+
+        if (geometryPending.getAndSet(false)) {
+            try {
+                currentEngine.resize(currentDisplay, definition);
+                displayDefinition = definition;
+            } catch (Throwable throwable) {
+                lastRenderError = throwable.getClass().getSimpleName();
+            }
+        }
+
+        syncViewers(currentEngine, currentDisplay);
 
         boolean fullFrame = forceFullFrame.get();
         if (!fullFrame && System.nanoTime() < nextRenderNanos) {
@@ -307,40 +317,57 @@ public final class ManagedScreen {
             return;
         }
 
-        ScreenDisplay currentDisplay = ensureDisplay();
-
-        if (currentDisplay == null || engine == null) {
-            return;
-        }
-
         long interval = Math.max(50_000_000L, Math.round(1_000_000_000.0 / effectiveFps));
         nextRenderNanos = System.nanoTime() + interval;
+
+        if (spawnedViewers.isEmpty()) {
+            lastRenderError = "no-viewer";
+            return;
+        }
 
         long renderStarted = System.nanoTime();
 
         try {
-            boolean rendered = false;
-            for (UUID uuid : spawnedViewers) {
-                var player = org.bukkit.Bukkit.getPlayer(uuid);
-                if (player == null) {
-                    continue;
-                }
-                engine.renderFrame(currentDisplay, frame.pixels(), frame.width(), frame.height(), uuid);
-                rendered = true;
-            }
-
-            if (rendered) {
-                renderedFrames.incrementAndGet();
-                lastRenderError = "none";
-            } else {
-                lastRenderError = "no-viewer";
-            }
+            currentEngine.renderFrame(currentDisplay, frame.pixels(), frame.width(), frame.height());
+            renderedFrames.incrementAndGet();
+            lastRenderError = "none";
         } catch (Throwable throwable) {
             lastRenderError = throwable.getClass().getSimpleName();
         } finally {
             long elapsed = System.nanoTime() - renderStarted;
             lastRenderNanos.set(elapsed);
             totalRenderNanos.addAndGet(elapsed);
+        }
+    }
+
+    private void syncViewers(ScreenEngine currentEngine, ScreenDisplay currentDisplay) {
+        Set<UUID> desired = desiredViewers;
+
+        for (UUID uuid : desired) {
+            if (!spawnedViewers.add(uuid)) {
+                continue;
+            }
+            try {
+                currentEngine.spawn(currentDisplay, uuid);
+            } catch (Throwable throwable) {
+                lastRenderError = throwable.getClass().getSimpleName();
+            }
+        }
+
+        if (spawnedViewers.isEmpty()) {
+            return;
+        }
+
+        for (UUID uuid : new HashSet<>(spawnedViewers)) {
+            if (desired.contains(uuid)) {
+                continue;
+            }
+            try {
+                currentEngine.despawn(currentDisplay, uuid);
+            } catch (Throwable throwable) {
+                lastRenderError = throwable.getClass().getSimpleName();
+            }
+            spawnedViewers.remove(uuid);
         }
     }
 
@@ -378,7 +405,9 @@ public final class ManagedScreen {
             return;
         }
         forceFullFrame.set(false);
+        geometryPending.set(false);
         spawnedViewers.clear();
+        desiredViewers = Set.of();
         pendingFrame.set(null);
 
         ScreenDisplay currentDisplay = display;
@@ -391,6 +420,7 @@ public final class ManagedScreen {
             }
         }
         display = null;
+        displayDefinition = null;
     }
 
     public void showOfflineFrame(String message) {

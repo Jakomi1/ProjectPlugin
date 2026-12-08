@@ -77,6 +77,15 @@ public record ScreenDefinition(
                 width, height, facing, enabled, permissionRequired, value);
     }
 
+    /**
+     * Returns a copy with a new physical placement. The renderer resizes itself
+     * on the next flush when the geometry changed.
+     */
+    public ScreenDefinition withGeometry(String world, BlockVector location, int width, int height, BlockFace facing) {
+        return new ScreenDefinition(id, source, fps, distance, world, location,
+                width, height, facing, enabled, permissionRequired, playlist);
+    }
+
     public boolean hasSameDisplayGeometry(ScreenDefinition other) {
         return other != null
                 && java.util.Objects.equals(world, other.world)

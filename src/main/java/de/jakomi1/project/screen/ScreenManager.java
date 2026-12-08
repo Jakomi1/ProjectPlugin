@@ -47,6 +47,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
     private final Map<String, ScreenDefinition> persistedDefinitions = new ConcurrentHashMap<>();
 
     private SoundBridge soundBridge;
+    private MediaDecoderFactory decoderFactory;
     private Scheduler.Task renderTask;
     private boolean tableRegistered;
 
@@ -68,6 +69,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         this.server = server;
         this.engine = null;
         this.playback = new PlaybackController(this);
+        this.decoderFactory = new FfmpegMediaDecoderFactory(server.plugin().getDataFolder().toPath());
     }
 
     @Override
@@ -148,6 +150,33 @@ public final class ScreenManager implements Manager, ScreenMessages {
 
     public SoundBridge soundBridge() {
         return soundBridge;
+    }
+
+    /**
+     * Replaces the factory which turns media sources into decoders.
+     */
+    public ScreenManager decoderFactory(MediaDecoderFactory decoderFactory) {
+        this.decoderFactory = decoderFactory;
+        return this;
+    }
+
+    public MediaDecoderFactory decoderFactory() {
+        return decoderFactory;
+    }
+
+    private MediaSource createSource(ScreenSource source) {
+        MediaSource mediaSource = new MediaSource(source, decoderFactory);
+        mediaSource.audioSink(pcm -> broadcastAudio(mediaSource, pcm));
+        return mediaSource;
+    }
+
+    private void broadcastAudio(MediaSource source, short[] pcmAudio) {
+        if (source == null || pcmAudio == null) {
+            return;
+        }
+        for (String screenId : source.screens()) {
+            sendScreenAudio(screenId, pcmAudio);
+        }
     }
 
     private SoundBridge activeSoundBridge() {
@@ -241,7 +270,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
     }
 
     public String permission() {
-        return permission;
+        return permission == null ? "" : permission;
     }
 
     public Map<String, Playlist> playlists() {
@@ -416,6 +445,14 @@ public final class ScreenManager implements Manager, ScreenMessages {
     }
 
     public boolean createScreen(String id, World world, BlockVector location, int width, int height, BlockFace facing) {
+        return createScreen(id, ScreenSource.rtmp(""), world, location, width, height, facing);
+    }
+
+    /**
+     * Creates a screen which is immediately bound to the given media source.
+     */
+    public boolean createScreen(String id, ScreenSource source, World world, BlockVector location,
+                                int width, int height, BlockFace facing) {
         String normalized = ScreenDefinition.normalizeId(id);
         if (world == null || location == null || facing == null) {
             return false;
@@ -430,9 +467,10 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return false;
         }
 
+        ScreenSource effectiveSource = source == null ? ScreenSource.rtmp("") : source;
         ScreenDefinition definition = new ScreenDefinition(
                 normalized,
-                ScreenSource.rtmp(""),
+                effectiveSource,
                 defaultFps,
                 defaultDistance,
                 world.getName(),
@@ -448,7 +486,9 @@ public final class ScreenManager implements Manager, ScreenMessages {
         ManagedScreen screen = register(definition, world);
 
         if (definition.enabled()) {
-            sourceFor(definition.source()).start();
+            MediaSource mediaSource = sourceFor(effectiveSource);
+            mediaSource.attach(normalized);
+            mediaSource.start();
         }
 
         return true;
@@ -520,7 +560,9 @@ public final class ScreenManager implements Manager, ScreenMessages {
         if (!screen.enabled()) {
             screen.updateDefinition(screen.definition().withEnabled(true));
         }
-        sourceFor(screen.definition().source()).start();
+        MediaSource source = sourceFor(screen.definition().source());
+        source.attach(screen.id());
+        source.start();
         return true;
     }
 
@@ -530,7 +572,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return false;
         }
         screen.updateDefinition(screen.definition().withEnabled(false));
-        stopSourceIfUnused(screen.definition().source());
+        releaseSource(screen);
         return true;
     }
 
@@ -546,7 +588,9 @@ public final class ScreenManager implements Manager, ScreenMessages {
         for (String id : screenIds()) {
             ManagedScreen screen = screens.get(id);
             if (screen != null && screen.enabled()) {
-                sourceFor(screen.definition().source()).start();
+                MediaSource source = sourceFor(screen.definition().source());
+                source.attach(screen.id());
+                source.start();
             }
         }
         return changed;
@@ -561,10 +605,8 @@ public final class ScreenManager implements Manager, ScreenMessages {
                 changed++;
             }
         }
-        for (Map.Entry<String, MediaSource> entry : sources.entrySet()) {
-            if (entry.getValue().isRunning()) {
-                entry.getValue().stop();
-            }
+        for (ManagedScreen screen : screens.values()) {
+            releaseSource(screen);
         }
         return changed;
     }
@@ -608,6 +650,28 @@ public final class ScreenManager implements Manager, ScreenMessages {
         return true;
     }
 
+    /**
+     * Moves or resizes an existing screen. Moving to another world is not
+     * supported, because the renderer keeps a bound world reference.
+     */
+    public boolean updateScreenGeometry(String id, World world, BlockVector location,
+                                        int width, int height, BlockFace facing) {
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        if (screen == null || world == null || location == null || facing == null) {
+            return false;
+        }
+        World boundWorld = screen.world();
+        if (boundWorld != null && !boundWorld.getName().equals(world.getName())) {
+            return false;
+        }
+        if (!ScreenPolicy.isSizeAllowed(location, ScreenPolicy.secondCorner(location, facing, width, height),
+                facing, maxScreenWidth, maxScreenHeight, maxTotalMaps)) {
+            return false;
+        }
+        screen.updateDefinition(screen.definition().withGeometry(world.getName(), location, width, height, facing));
+        return true;
+    }
+
     public boolean setScreenEnabled(String id, boolean enabled) {
         ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
         if (screen == null) {
@@ -617,7 +681,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return startScreen(id);
         }
         screen.updateDefinition(screen.definition().withEnabled(false));
-        stopSourceIfUnused(screen.definition().source());
+        releaseSource(screen);
         return true;
     }
 
@@ -1055,14 +1119,21 @@ public final class ScreenManager implements Manager, ScreenMessages {
         long now = System.currentTimeMillis();
 
         // Move frames which the media sources decoded into the managed screens.
-        for (ManagedScreen screen : screens.values()) {
-            MediaSource source = sources.get(sourceKey(screen.definition().source()));
+        // A source may be shared by several screens, so it is polled only once
+        // per tick and the frame is offered to every attached screen.
+        for (Map.Entry<String, MediaSource> entry : sources.entrySet()) {
+            MediaSource source = entry.getValue();
             if (source == null) {
                 continue;
             }
             ScreenFrame frame = source.pollFrame();
-            if (frame != null) {
-                screen.offerFrame(frame);
+            if (frame == null) {
+                continue;
+            }
+            for (ManagedScreen screen : screens.values()) {
+                if (source.isAttached(screen.id())) {
+                    screen.offerFrame(frame);
+                }
             }
         }
 
@@ -1138,17 +1209,29 @@ public final class ScreenManager implements Manager, ScreenMessages {
 
     private MediaSource sourceFor(ScreenSource source) {
         String key = sourceKey(source);
-        MediaSource mediaSource = sources.computeIfAbsent(key, ignored -> new MediaSource(source));
+        MediaSource mediaSource = sources.computeIfAbsent(key, ignored -> createSource(source));
         return mediaSource;
     }
 
     /**
-     * Stops a media source when no other screen still uses it.
+     * Detaches a screen from its media source and stops the source when no other
+     * screen still uses it.
      */
-    private void stopSourceIfUnused(ScreenSource source) {
-        MediaSource mediaSource = sources.get(sourceKey(source));
-        if (mediaSource != null && mediaSource.screens().size() <= 1) {
+    private void releaseSource(ManagedScreen screen) {
+        if (screen == null) {
+            return;
+        }
+        ScreenSource source = screen.definition().source();
+        String key = sourceKey(source);
+        MediaSource mediaSource = sources.get(key);
+        if (mediaSource == null) {
+            return;
+        }
+
+        mediaSource.detach(screen.id());
+        if (mediaSource.screens().isEmpty()) {
             mediaSource.stop();
+            sources.remove(key, mediaSource);
         }
     }
 
@@ -1185,7 +1268,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         screens.put(definition.id(), screen);
         MediaSource source = sources.get(sourceKey(definition.source()));
         if (source == null) {
-            source = new MediaSource(definition.source());
+            source = createSource(definition.source());
             sources.put(sourceKey(definition.source()), source);
         }
         source.attach(definition.id());

@@ -1,0 +1,523 @@
+package de.jakomi1.project.screen;
+
+import de.jakomi1.project.ProjectServer;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Rotation;
+import org.bukkit.World;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemFrame;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.MapMeta;
+import org.bukkit.map.MapCanvas;
+import org.bukkit.map.MapRenderer;
+import org.bukkit.map.MapView;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BlockVector;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * One screen rendered as a grid of invisible item frames holding maps.
+ * <p>
+ * All world and entity access happens on the region thread of the screen. The
+ * only cross-thread state is the set of viewers, which is written by the screen
+ * manager and read here.
+ */
+final class MapScreenDisplay implements ScreenDisplay {
+
+    private static final int TILE_PIXELS = 128;
+    private static final int TILE_AREA = TILE_PIXELS * TILE_PIXELS;
+
+    private final MapScreenEngine engine;
+    private final ProjectServer server;
+    private final World world;
+    private final NamespacedKey screenKey;
+    private final NamespacedKey indexKey;
+
+    private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, int[]> sentVersions = new ConcurrentHashMap<>();
+
+    private ScreenDefinition definition;
+    private volatile int columns;
+    private volatile int rows;
+    private Tile[] tiles;
+    private boolean alive = true;
+    private boolean framesCleaned;
+    private boolean framesSpawned;
+
+    MapScreenDisplay(MapScreenEngine engine, ProjectServer server, ScreenDefinition definition,
+                     World world, NamespacedKey screenKey, NamespacedKey indexKey) {
+        this.engine = engine;
+        this.server = server;
+        this.definition = definition;
+        this.world = world;
+        this.screenKey = screenKey;
+        this.indexKey = indexKey;
+        this.columns = Math.max(1, definition.width());
+        this.rows = Math.max(1, definition.height());
+        buildTiles();
+    }
+
+    @Override
+    public int pixelWidth() {
+        return columns * TILE_PIXELS;
+    }
+
+    @Override
+    public int pixelHeight() {
+        return rows * TILE_PIXELS;
+    }
+
+    @Override
+    public boolean alive() {
+        return alive && world != null;
+    }
+
+    void spawn(UUID viewer) {
+        if (!alive || viewer == null) {
+            return;
+        }
+        if (!viewers.add(viewer)) {
+            return;
+        }
+        ensureFrames();
+        Player player = Bukkit.getPlayer(viewer);
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        sendAll(player, viewer);
+    }
+
+    void despawn(UUID viewer) {
+        if (viewer == null) {
+            return;
+        }
+        viewers.remove(viewer);
+        sentVersions.remove(viewer);
+        if (viewers.isEmpty()) {
+            removeFrames();
+        }
+    }
+
+    void resize(ScreenDefinition updated) {
+        if (updated == null) {
+            return;
+        }
+
+        int safeColumns = Math.max(1, updated.width());
+        int safeRows = Math.max(1, updated.height());
+        boolean geometryChanged = safeColumns != columns
+                || safeRows != rows
+                || definition.location() == null
+                || !definition.location().equals(updated.location())
+                || definition.facing() != updated.facing();
+
+        definition = updated;
+        if (!geometryChanged) {
+            return;
+        }
+
+        removeFrames();
+        releaseTiles();
+        columns = safeColumns;
+        rows = safeRows;
+        framesCleaned = false;
+        framesSpawned = false;
+        sentVersions.clear();
+        buildTiles();
+    }
+
+    void dispose() {
+        if (!alive) {
+            return;
+        }
+        alive = false;
+        viewers.clear();
+        sentVersions.clear();
+        removeFrames();
+        releaseTiles();
+        tiles = null;
+    }
+
+    // ------------------------------------------------------------------
+    // rendering
+    // ------------------------------------------------------------------
+
+    void render(int[] pixels, int sourceWidth, int sourceHeight) {
+        if (!alive || pixels == null || sourceWidth <= 0 || sourceHeight <= 0) {
+            return;
+        }
+
+        Tile[] currentTiles = tiles;
+        if (currentTiles == null || currentTiles.length == 0) {
+            return;
+        }
+
+        ensureFrames();
+
+        int targetWidth = pixelWidth();
+        int targetHeight = pixelHeight();
+
+        double scale = Math.min(
+                targetWidth / (double) sourceWidth,
+                targetHeight / (double) sourceHeight);
+        if (!Double.isFinite(scale) || scale <= 0) {
+            return;
+        }
+
+        int drawWidth = Math.max(1, (int) Math.round(sourceWidth * scale));
+        int drawHeight = Math.max(1, (int) Math.round(sourceHeight * scale));
+        int offsetX = Math.max(0, (targetWidth - drawWidth) / 2);
+        int offsetY = Math.max(0, (targetHeight - drawHeight) / 2);
+
+        boolean[] dirty = new boolean[currentTiles.length];
+        boolean anyDirty = false;
+
+        for (Tile tile : currentTiles) {
+            byte[] write = tile.scratch;
+            int tileOriginX = tile.column * TILE_PIXELS;
+            int tileOriginY = tile.row * TILE_PIXELS;
+
+            for (int y = 0; y < TILE_PIXELS; y++) {
+                int screenY = tileOriginY + y;
+                int sourceY = -1;
+                if (screenY >= offsetY && screenY < offsetY + drawHeight) {
+                    sourceY = (int) ((screenY - offsetY) * (long) sourceHeight / drawHeight);
+                }
+
+                int rowOffset = y * TILE_PIXELS;
+                if (sourceY < 0) {
+                    java.util.Arrays.fill(write, rowOffset, rowOffset + TILE_PIXELS, engine.black());
+                    continue;
+                }
+
+                int sourceRow = sourceY * sourceWidth;
+                for (int x = 0; x < TILE_PIXELS; x++) {
+                    int screenX = tileOriginX + x;
+                    byte color;
+                    if (screenX >= offsetX && screenX < offsetX + drawWidth) {
+                        int sourceX = (int) ((screenX - offsetX) * (long) sourceWidth / drawWidth);
+                        color = engine.color(pixels[sourceRow + sourceX]);
+                    } else {
+                        color = engine.black();
+                    }
+                    write[rowOffset + x] = color;
+                }
+            }
+
+            if (!java.util.Arrays.equals(write, tile.colors)) {
+                byte[] previous = tile.colors;
+                tile.colors = write;
+                tile.scratch = previous;
+                tile.version++;
+                dirty[tile.index] = true;
+                anyDirty = true;
+            }
+        }
+
+        if (!anyDirty) {
+            return;
+        }
+
+        for (UUID viewer : viewers) {
+            Player player = Bukkit.getPlayer(viewer);
+            if (player == null || !player.isOnline()) {
+                continue;
+            }
+
+            int[] sent = sentVersions.get(viewer);
+            if (sent == null || sent.length != currentTiles.length) {
+                sendAll(player, viewer);
+                continue;
+            }
+
+            for (Tile tile : currentTiles) {
+                if (!dirty[tile.index] || sent[tile.index] == tile.version) {
+                    continue;
+                }
+                player.sendMap(tile.view);
+                sent[tile.index] = tile.version;
+            }
+        }
+    }
+
+    private void sendAll(Player player, UUID viewer) {
+        Tile[] currentTiles = tiles;
+        if (player == null || currentTiles == null) {
+            return;
+        }
+
+        int[] sent;
+        int[] previous = sentVersions.get(viewer);
+        if (previous != null && previous.length == currentTiles.length) {
+            sent = previous;
+        } else {
+            sent = new int[currentTiles.length];
+            java.util.Arrays.fill(sent, -1);
+            sentVersions.put(viewer, sent);
+        }
+
+        for (Tile tile : currentTiles) {
+            player.sendMap(tile.view);
+            sent[tile.index] = tile.version;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // map and frame lifecycle
+    // ------------------------------------------------------------------
+
+    private void buildTiles() {
+        Tile[] next = new Tile[columns * rows];
+        int index = 0;
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                MapView view = Bukkit.createMap(world);
+                Tile tile = new Tile(index, column, row, view);
+                view.addRenderer(tile.renderer);
+                next[index] = tile;
+                index++;
+            }
+        }
+        tiles = next;
+        framesSpawned = false;
+    }
+
+    private void releaseTiles() {
+        Tile[] currentTiles = tiles;
+        if (currentTiles == null) {
+            return;
+        }
+        for (Tile tile : currentTiles) {
+            if (tile.view != null) {
+                try {
+                    tile.view.removeRenderer(tile.renderer);
+                } catch (Throwable ignored) {
+                    // the map may already be gone
+                }
+            }
+        }
+    }
+
+    private void ensureFrames() {
+        Tile[] currentTiles = tiles;
+        if (currentTiles == null || !alive) {
+            return;
+        }
+        if (framesSpawned) {
+            return;
+        }
+
+        if (!framesCleaned) {
+            framesCleaned = true;
+            removeTaggedFrames();
+        }
+
+        boolean complete = true;
+        for (Tile tile : currentTiles) {
+            if (tile.frameId != null) {
+                Entity existing = world.getEntity(tile.frameId);
+                if (existing instanceof ItemFrame && existing.isValid()) {
+                    continue;
+                }
+                tile.frameId = null;
+            }
+            if (!spawnFrame(tile)) {
+                complete = false;
+            }
+        }
+        framesSpawned = complete;
+    }
+
+    private boolean spawnFrame(Tile tile) {
+        BlockVector location = tileLocation(tile.column, tile.row);
+        if (location == null) {
+            return false;
+        }
+
+        int blockX = location.getBlockX();
+        int blockY = location.getBlockY();
+        int blockZ = location.getBlockZ();
+        if (!world.isChunkLoaded(blockX >> 4, blockZ >> 4)) {
+            return false;
+        }
+
+        BlockFace facing = definition.facing();
+        Location spawnLocation = new Location(world, blockX + 0.5D, blockY + 0.5D, blockZ + 0.5D);
+
+        try {
+            ItemFrame frame = world.spawn(spawnLocation, ItemFrame.class, created -> {
+                created.setFacingDirection(facing, true);
+                created.setRotation(Rotation.NONE);
+                created.setFixed(true);
+                created.setVisible(false);
+                created.setInvulnerable(true);
+                created.setPersistent(true);
+                created.setItemDropChance(0.0F);
+                created.setItem(mapItem(tile), false);
+                created.getPersistentDataContainer().set(screenKey, PersistentDataType.STRING, definition.id());
+                created.getPersistentDataContainer().set(indexKey, PersistentDataType.INTEGER, tile.index);
+            });
+            tile.frameId = frame.getUniqueId();
+            return true;
+        } catch (Throwable throwable) {
+            return false;
+        }
+    }
+
+    private ItemStack mapItem(Tile tile) {
+        ItemStack item = new ItemStack(Material.FILLED_MAP);
+        if (item.getItemMeta() instanceof MapMeta meta) {
+            meta.setMapView(tile.view);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private BlockVector tileLocation(int column, int row) {
+        BlockVector first = definition.location();
+        BlockFace facing = definition.facing();
+        if (first == null || facing == null) {
+            return null;
+        }
+
+        int x = first.getBlockX();
+        int y = first.getBlockY() - row;
+        int z = first.getBlockZ();
+
+        switch (facing) {
+            case EAST -> z = first.getBlockZ() - column;
+            case WEST -> z = first.getBlockZ() + column;
+            case NORTH -> x = first.getBlockX() - column;
+            case SOUTH -> x = first.getBlockX() + column;
+            default -> {
+                return null;
+            }
+        }
+        return new BlockVector(x, y, z);
+    }
+
+    private void removeFrames() {
+        Tile[] currentTiles = tiles;
+        if (currentTiles != null) {
+            for (Tile tile : currentTiles) {
+                UUID frameId = tile.frameId;
+                if (frameId == null) {
+                    continue;
+                }
+                Entity entity = world.getEntity(frameId);
+                if (entity != null) {
+                    entity.remove();
+                }
+                tile.frameId = null;
+            }
+        }
+        removeTaggedFrames();
+        framesSpawned = false;
+        framesCleaned = false;
+    }
+
+    private void removeTaggedFrames() {
+        if (world == null || definition.location() == null) {
+            return;
+        }
+
+        try {
+            Bounds bounds = bounds();
+            if (bounds == null) {
+                return;
+            }
+            Location center = new Location(world, bounds.centerX(), bounds.centerY(), bounds.centerZ());
+            List<Entity> entities = new ArrayList<>(world.getNearbyEntities(
+                    center, bounds.radiusX(), bounds.radiusY(), bounds.radiusZ()));
+            for (Entity entity : entities) {
+                if (entity instanceof ItemFrame frame
+                        && definition.id().equals(frame.getPersistentDataContainer()
+                        .get(screenKey, PersistentDataType.STRING))) {
+                    frame.remove();
+                }
+            }
+        } catch (Throwable ignored) {
+            // Cleanup is best effort; frames are tagged so a later pass can retry.
+        }
+    }
+
+    private Bounds bounds() {
+        BlockVector first = definition.location();
+        BlockVector second = definition.secondCorner();
+        if (first == null || second == null) {
+            return null;
+        }
+
+        int minX = Math.min(first.getBlockX(), second.getBlockX());
+        int maxX = Math.max(first.getBlockX(), second.getBlockX());
+        int minY = Math.min(first.getBlockY(), second.getBlockY());
+        int maxY = Math.max(first.getBlockY(), second.getBlockY());
+        int minZ = Math.min(first.getBlockZ(), second.getBlockZ());
+        int maxZ = Math.max(first.getBlockZ(), second.getBlockZ());
+
+        return new Bounds(
+                (minX + maxX) / 2.0D + 0.5D,
+                (minY + maxY) / 2.0D + 0.5D,
+                (minZ + maxZ) / 2.0D + 0.5D,
+                (maxX - minX) / 2.0D + 1.5D,
+                (maxY - minY) / 2.0D + 1.5D,
+                (maxZ - minZ) / 2.0D + 1.5D);
+    }
+
+    private record Bounds(double centerX, double centerY, double centerZ,
+                          double radiusX, double radiusY, double radiusZ) {
+    }
+
+    private final class Tile {
+
+        private final int index;
+        private final int column;
+        private final int row;
+        private final MapView view;
+        private final MapRenderer renderer;
+        private byte[] colors = new byte[TILE_AREA];
+        private byte[] scratch = new byte[TILE_AREA];
+        private int version;
+        private UUID frameId;
+
+        private Tile(int index, int column, int row, MapView view) {
+            this.index = index;
+            this.column = column;
+            this.row = row;
+            this.view = view;
+            this.renderer = new TileRenderer(this);
+        }
+    }
+
+    private final class TileRenderer extends MapRenderer {
+
+        private final Tile tile;
+
+        private TileRenderer(Tile tile) {
+            super(false);
+            this.tile = tile;
+        }
+
+        @Override
+        public void render(MapView view, MapCanvas canvas, Player player) {
+            byte[] colors = tile.colors;
+            for (int y = 0; y < TILE_PIXELS; y++) {
+                int offset = y * TILE_PIXELS;
+                for (int x = 0; x < TILE_PIXELS; x++) {
+                    canvas.setPixel(x, y, colors[offset + x]);
+                }
+            }
+        }
+    }
+}

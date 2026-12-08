@@ -37,6 +37,7 @@ import de.jakomi1.project.tab.TabManager;
 import de.jakomi1.project.team.TeamManager;
 import de.jakomi1.project.whitelist.WhitelistManager;
 import de.jakomi1.project.mapbrowser.MapBrowserManager;
+import de.jakomi1.project.screen.MapScreenEngine;
 import de.jakomi1.project.screen.ScreenManager;
 import de.jakomi1.project.sound.SimpleVoiceChatSupport;
 import de.jakomi1.project.sound.SoundBridge;
@@ -151,6 +152,7 @@ public class ProjectServer {
         this.betterBanManager = new BetterBanManager(this);
         this.mapBrowserManager = new MapBrowserManager(this);
         this.screenManager = new ScreenManager(this);
+        this.screenManager.engine(new MapScreenEngine(this));
 
         this.autoManagers = List.of(
                 dialogManager,

@@ -152,7 +152,7 @@ public final class MapBrowserManager implements Manager {
     }
 
     public String permission() {
-        return permission;
+        return permission == null ? "" : permission;
     }
 
     /**

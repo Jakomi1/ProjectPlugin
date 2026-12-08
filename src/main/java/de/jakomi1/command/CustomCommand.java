@@ -236,7 +236,7 @@ public interface CustomCommand extends CommandExecutor, TabCompleter, Registerab
             }
         };
 
-        if (!permission.isEmpty()) {
+        if (permission != null && !permission.isEmpty()) {
             dynamicCommand.setPermission(permission);
         }
         return dynamicCommand;
