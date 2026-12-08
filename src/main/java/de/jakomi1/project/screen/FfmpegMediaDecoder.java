@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -205,6 +206,14 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
         return value % 2 == 0 ? value : value - 1;
     }
 
+    private static boolean isConcatInput(String input) {
+        if (input == null) {
+            return false;
+        }
+        String lower = input.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".ffconcat") || lower.endsWith(".screenlist");
+    }
+
     private List<String> buildVideoCommand(String ffmpeg, String input, boolean live, DecodeSize size) {
         List<String> command = new ArrayList<>();
         command.add(ffmpeg);
@@ -215,6 +224,12 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
             command.add("-re");
             command.add("-stream_loop");
             command.add("-1");
+        }
+        if (isConcatInput(input)) {
+            command.add("-f");
+            command.add("concat");
+            command.add("-safe");
+            command.add("0");
         }
         command.add("-i");
         command.add(input);
@@ -243,6 +258,12 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
             command.add("-re");
             command.add("-stream_loop");
             command.add("-1");
+        }
+        if (isConcatInput(input)) {
+            command.add("-f");
+            command.add("concat");
+            command.add("-safe");
+            command.add("0");
         }
         command.add("-i");
         command.add(input);

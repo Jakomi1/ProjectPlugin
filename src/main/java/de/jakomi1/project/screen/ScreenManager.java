@@ -871,6 +871,22 @@ public final class ScreenManager implements Manager, ScreenMessages {
         playback.reload();
     }
 
+    /**
+     * Registers or replaces a runtime playlist and makes it visible to the
+     * playback controller immediately.
+     */
+    public void registerPlaylist(Playlist playlist) {
+        if (playlist == null || playlist.id() == null || playlist.id().isBlank()) {
+            return;
+        }
+        playlists.put(playlist.id(), playlist);
+        playback.reload();
+    }
+
+    public boolean setScreenPlaylistRuntime(String id, String playlistId) {
+        return playback.setPlaylist(id, playlistId);
+    }
+
     public boolean reloadScreenConfig() {
         playback.stop();
         stopSources();

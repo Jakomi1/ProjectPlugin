@@ -81,6 +81,16 @@ public final class FfmpegSupport {
         if (file == null || !Files.isRegularFile(file)) {
             return null;
         }
+
+        if (isConcatList(file)) {
+            Path first = firstConcatEntry(file);
+            if (first != null) {
+                VideoInfo info = probe(first);
+                if (info != null) {
+                    return info;
+                }
+            }
+        }
         String ffprobe = ffprobe();
         if (ffprobe == null) {
             return null;
@@ -258,6 +268,48 @@ public final class FfmpegSupport {
 
     private static boolean isWindows() {
         return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+    }
+
+    public static boolean isConcatList(Path file) {
+        if (file == null) {
+            return false;
+        }
+        String name = file.getFileName() == null ? "" : file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.endsWith(".ffconcat") || name.endsWith(".screenlist");
+    }
+
+    public static Path firstConcatEntry(Path file) {
+        if (file == null || !Files.isRegularFile(file)) {
+            return null;
+        }
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("ffconcat")) {
+                    continue;
+                }
+                if (trimmed.startsWith("file ")) {
+                    String value = trimmed.substring(5).trim();
+                    if (value.length() >= 2 && ((value.startsWith("'") && value.endsWith("'"))
+                            || (value.startsWith("\"") && value.endsWith("\"")))) {
+                        value = value.substring(1, value.length() - 1);
+                    }
+                    Path candidate = Path.of(value);
+                    if (!candidate.isAbsolute()) {
+                        Path parent = file.getParent();
+                        if (parent != null) {
+                            candidate = parent.resolve(candidate);
+                        }
+                    }
+                    if (Files.isRegularFile(candidate)) {
+                        return candidate.normalize();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // ignore
+        }
+        return null;
     }
 
     /**

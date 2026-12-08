@@ -376,8 +376,10 @@ public class ProjectServer {
                 applySoundBridge(soundBridgeInstaller.bridge());
             }
         } catch (Throwable throwable) {
-            plugin.getLogger().warning("Simple Voice Chat bridge could not be installed: "
-                    + throwable.getClass().getSimpleName());
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                    "Simple Voice Chat bridge could not be installed: "
+                            + throwable.getClass().getName() + ": " + throwable.getMessage(),
+                    throwable);
         }
     }
 

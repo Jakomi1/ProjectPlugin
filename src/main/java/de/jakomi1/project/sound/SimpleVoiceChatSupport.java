@@ -4,6 +4,8 @@ import de.maxhenkel.voicechat.api.BukkitVoicechatService;
 import org.bukkit.Bukkit;
 
 import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Bootstraps the Simple Voice Chat bridge.
@@ -23,13 +25,24 @@ public final class SimpleVoiceChatSupport {
      * @return the installed handle, or {@code null} if the service is unavailable
      */
     public static SoundBridgeInstaller install(Consumer<SoundBridge> listener) {
-        BukkitVoicechatService service = Bukkit.getServicesManager().load(BukkitVoicechatService.class);
-        if (service == null) {
+        try {
+            BukkitVoicechatService service = Bukkit.getServicesManager().load(BukkitVoicechatService.class);
+            if (service == null) {
+                logger().log(Level.WARNING, "Simple Voice Chat bridge could not be installed: service not available");
+                return null;
+            }
+
+            SimpleVoiceChatPlugin plugin = new SimpleVoiceChatPlugin(listener);
+            service.registerPlugin(plugin);
+            return plugin;
+        } catch (Throwable throwable) {
+            logger().log(Level.WARNING, "Simple Voice Chat bridge could not be installed: "
+                    + throwable.getClass().getName() + ": " + throwable.getMessage(), throwable);
             return null;
         }
+    }
 
-        SimpleVoiceChatPlugin plugin = new SimpleVoiceChatPlugin(listener);
-        service.registerPlugin(plugin);
-        return plugin;
+    private static Logger logger() {
+        return Bukkit.getLogger();
     }
 }
