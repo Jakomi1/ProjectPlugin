@@ -93,8 +93,10 @@ final class MapScreenDisplay implements ScreenDisplay {
         ensureFrames();
         Player player = Bukkit.getPlayer(viewer);
         if (player == null || !player.isOnline()) {
+            Bukkit.getLogger().info("[Screen] spawn: player offline " + viewer);
             return;
         }
+        Bukkit.getLogger().info("[Screen] spawn viewer=" + player.getName() + " screen=" + definition.id() + " framesSpawned=" + framesSpawned);
         sendAll(player, viewer);
     }
 
@@ -324,19 +326,26 @@ final class MapScreenDisplay implements ScreenDisplay {
         }
 
         boolean complete = true;
+        int spawned = 0;
+        int failed = 0;
         for (Tile tile : currentTiles) {
             if (tile.frameId != null) {
                 Entity existing = world.getEntity(tile.frameId);
                 if (existing instanceof ItemFrame && existing.isValid()) {
+                    spawned++;
                     continue;
                 }
                 tile.frameId = null;
             }
-            if (!spawnFrame(tile)) {
+            if (spawnFrame(tile)) {
+                spawned++;
+            } else {
+                failed++;
                 complete = false;
             }
         }
         framesSpawned = complete;
+        Bukkit.getLogger().info("[Screen] ensureFrames screen=" + definition.id() + " spawned=" + spawned + " failed=" + failed + " complete=" + complete);
     }
 
     private boolean spawnFrame(Tile tile) {
@@ -353,14 +362,15 @@ final class MapScreenDisplay implements ScreenDisplay {
         }
 
         BlockFace facing = definition.facing();
+        BlockFace visualFacing = facing == null ? BlockFace.NORTH : facing.getOppositeFace();
         Location spawnLocation = new Location(world, blockX + 0.5D, blockY + 0.5D, blockZ + 0.5D);
 
         try {
-            ItemFrame frame = world.spawn(spawnLocation, ItemFrame.class, created -> {
-                created.setFacingDirection(facing, true);
+            ItemFrame frame = world.spawn(spawnLocation, org.bukkit.entity.GlowItemFrame.class, created -> {
+                created.setFacingDirection(visualFacing, true);
                 created.setRotation(Rotation.NONE);
                 created.setFixed(true);
-                created.setVisible(false);
+                created.setVisible(true);
                 created.setInvulnerable(true);
                 created.setPersistent(true);
                 created.setItemDropChance(0.0F);
@@ -371,6 +381,7 @@ final class MapScreenDisplay implements ScreenDisplay {
             tile.frameId = frame.getUniqueId();
             return true;
         } catch (Throwable throwable) {
+            Bukkit.getLogger().warning("[Screen] spawnFrame failed screen=" + definition.id() + " tile=" + tile.index + " at " + blockX + "," + blockY + "," + blockZ + ": " + throwable);
             return false;
         }
     }

@@ -44,6 +44,7 @@ public final class ManagedScreen {
     private volatile String lastRenderError = "none";
     private volatile double effectiveFps;
     private volatile int maxDeltaMaps;
+    private volatile long lastDebugLogMillis;
 
     private boolean glowing;
     private boolean dithering;
@@ -322,6 +323,11 @@ public final class ManagedScreen {
 
         if (spawnedViewers.isEmpty()) {
             lastRenderError = "no-viewer";
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - lastDebugLogMillis > 5000L) {
+                lastDebugLogMillis = nowMs;
+                org.bukkit.Bukkit.getLogger().info("[Screen] " + definition.id() + " no-viewer desired=" + desiredViewers.size() + " spawned=" + spawnedViewers.size() + " state=hasFrame");
+            }
             return;
         }
 
@@ -329,10 +335,16 @@ public final class ManagedScreen {
 
         try {
             currentEngine.renderFrame(currentDisplay, frame.pixels(), frame.width(), frame.height());
-            renderedFrames.incrementAndGet();
+            long rendered = renderedFrames.incrementAndGet();
             lastRenderError = "none";
+            long nowMs = System.currentTimeMillis();
+            if (rendered == 1 || nowMs - lastDebugLogMillis > 5000L) {
+                lastDebugLogMillis = nowMs;
+                org.bukkit.Bukkit.getLogger().info("[Screen] " + definition.id() + " rendered=" + rendered + " viewers=" + spawnedViewers.size() + " desired=" + desiredViewers.size());
+            }
         } catch (Throwable throwable) {
-            lastRenderError = throwable.getClass().getSimpleName();
+            lastRenderError = throwable.getClass().getSimpleName() + ":" + throwable.getMessage();
+            org.bukkit.Bukkit.getLogger().warning("[Screen] " + definition.id() + " render failed: " + throwable);
         } finally {
             long elapsed = System.nanoTime() - renderStarted;
             lastRenderNanos.set(elapsed);
