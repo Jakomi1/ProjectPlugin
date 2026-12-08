@@ -772,6 +772,23 @@ public final class ScreenManager implements Manager, ScreenMessages {
         return screen != null && screen.allViewersHavePermission(permission);
     }
 
+    public String sourceDebug(String id) {
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        if (screen == null) {
+            return "screen-missing";
+        }
+        MediaSource source = sources.get(sourceKey(screen.definition().source()));
+        if (source == null) {
+            return "source-missing key=" + sourceKey(screen.definition().source());
+        }
+        return "state=" + source.state()
+                + " err=" + source.lastError()
+                + " age=" + source.lastFrameAgeMillis() + "ms"
+                + " attached=" + source.isAttached(screen.id())
+                + " running=" + source.isRunning()
+                + " viewers=" + screen.viewers();
+    }
+
     public String explainPlaylistItem(String screen, String playlist, String item) {
         return playback.explainEligibility(screen, playlist, item);
     }

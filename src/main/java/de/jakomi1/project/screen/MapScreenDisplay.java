@@ -417,7 +417,7 @@ final class MapScreenDisplay implements ScreenDisplay {
                 }
                 Entity entity = world.getEntity(frameId);
                 if (entity != null) {
-                    entity.remove();
+                    removeEntitySafely(entity);
                 }
                 tile.frameId = null;
             }
@@ -438,17 +438,51 @@ final class MapScreenDisplay implements ScreenDisplay {
                 return;
             }
             Location center = new Location(world, bounds.centerX(), bounds.centerY(), bounds.centerZ());
-            List<Entity> entities = new ArrayList<>(world.getNearbyEntities(
-                    center, bounds.radiusX(), bounds.radiusY(), bounds.radiusZ()));
-            for (Entity entity : entities) {
-                if (entity instanceof ItemFrame frame
-                        && definition.id().equals(frame.getPersistentDataContainer()
-                        .get(screenKey, PersistentDataType.STRING))) {
-                    frame.remove();
+            server.scheduler().runRegion(center, () -> {
+                try {
+                    List<Entity> entities = new ArrayList<>(world.getNearbyEntities(
+                            center, bounds.radiusX(), bounds.radiusY(), bounds.radiusZ()));
+                    for (Entity entity : entities) {
+                        if (entity instanceof ItemFrame frame
+                                && definition.id().equals(frame.getPersistentDataContainer()
+                                .get(screenKey, PersistentDataType.STRING))) {
+                            if (Bukkit.isOwnedByCurrentRegion(frame)) {
+                                frame.remove();
+                            } else {
+                                server.scheduler().runEntity(frame, frame::remove);
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // Cleanup is best effort.
                 }
-            }
+            });
         } catch (Throwable ignored) {
             // Cleanup is best effort; frames are tagged so a later pass can retry.
+        }
+    }
+
+    private void removeEntitySafely(Entity entity) {
+        try {
+            if (Bukkit.isOwnedByCurrentRegion(entity)) {
+                entity.remove();
+                return;
+            }
+        } catch (Throwable ignored) {
+            // Fall through to scheduler.
+        }
+        try {
+            server.scheduler().runEntity(entity, () -> {
+                try {
+                    if (entity.isValid()) {
+                        entity.remove();
+                    }
+                } catch (Throwable ignored) {
+                    // best effort
+                }
+            });
+        } catch (Throwable ignored) {
+            // best effort
         }
     }
 

@@ -248,6 +248,7 @@ public final class FfmpegSupport {
             if (programFilesX86 != null) {
                 candidates.add(Path.of(programFilesX86).resolve("ffmpeg").resolve("bin").resolve(executable));
             }
+            candidates.add(Path.of("C:/Program Files/ffmpeg-7.1.1/bin").resolve(executable));
             candidates.add(Path.of("C:/ffmpeg/bin").resolve(executable));
         } else {
             candidates.add(Path.of("/usr/bin").resolve(executable));
