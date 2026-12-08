@@ -36,6 +36,8 @@ import de.jakomi1.project.tab.NametagManager;
 import de.jakomi1.project.tab.TabManager;
 import de.jakomi1.project.team.TeamManager;
 import de.jakomi1.project.whitelist.WhitelistManager;
+import de.jakomi1.project.mapbrowser.MapBrowserManager;
+import de.jakomi1.project.screen.LuigiScreenManager;
 import de.jakomi1.world.WorldPerformance;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -86,6 +88,8 @@ public class ProjectServer {
     private final SilentManager silentManager;
     private final InteractManager interactManager;
     private final BetterBanManager betterBanManager;
+    private final MapBrowserManager mapBrowserManager;
+    private final LuigiScreenManager luigiScreenManager;
 
     private final List<Manager> autoManagers;
 
@@ -139,6 +143,8 @@ public class ProjectServer {
         this.silentManager = new SilentManager(this);
         this.interactManager = new InteractManager(this);
         this.betterBanManager = new BetterBanManager(this);
+        this.mapBrowserManager = new MapBrowserManager(this);
+        this.luigiScreenManager = new LuigiScreenManager(this);
 
         this.autoManagers = List.of(
                 dialogManager,
@@ -163,7 +169,9 @@ public class ProjectServer {
                 worldCycleManager,
                 joinManager,
                 interactManager,
-                betterBanManager
+                betterBanManager,
+                mapBrowserManager,
+                luigiScreenManager
         );
     }
 
@@ -311,6 +319,22 @@ public class ProjectServer {
         return betterBanManager;
     }
 
+    public MapBrowserManager mapBrowser() {
+        return mapBrowserManager;
+    }
+
+    public MapBrowserManager mapBrowsers() {
+        return mapBrowserManager;
+    }
+
+    public LuigiScreenManager screens() {
+        return luigiScreenManager;
+    }
+
+    public LuigiScreenManager screenManager() {
+        return luigiScreenManager;
+    }
+
     public ProjectServer prefix(Component prefix) {
         this.prefix = prefix;
         plugin.setPrefix(prefix);
@@ -393,7 +417,9 @@ public class ProjectServer {
                 joinManager,
                 silentManager,
                 interactManager,
-                betterBanManager
+                betterBanManager,
+                mapBrowserManager,
+                luigiScreenManager
         )) {
             if (manager.isEnabled()) {
                 manager.disable();
