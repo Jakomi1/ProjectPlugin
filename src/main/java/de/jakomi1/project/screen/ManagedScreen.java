@@ -1,6 +1,7 @@
 package de.jakomi1.project.screen;
 
 import org.bukkit.World;
+import org.bukkit.util.BlockVector;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -17,12 +18,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Runtime state of a single screen (map) managed by the {@link LuigiScreenManager}.
+ * Runtime state of a single screen (map) managed by the {@link ScreenManager}.
  */
 public final class ManagedScreen {
 
-    private final ScreenEngine engine;
-    private final ScreenDefinition definition;
+    private ScreenEngine engine;
+    private ScreenDefinition definition;
     private final World world;
 
     private final Set<UUID> spawnedViewers = ConcurrentHashMap.newKeySet();
@@ -64,6 +65,14 @@ public final class ManagedScreen {
         return definition;
     }
 
+    /**
+     * Rebinds the renderer backend. Called when the manager's engine is injected
+     * after the screens were created.
+     */
+    public void engine(ScreenEngine engine) {
+        this.engine = engine;
+    }
+
     public World world() {
         return world;
     }
@@ -73,11 +82,63 @@ public final class ManagedScreen {
     }
 
     public void updateDefinition(ScreenDefinition value) {
+        if (value == null) {
+            return;
+        }
+        int previousWidth = width;
+        int previousHeight = height;
         definition = value;
         width = value.width();
         height = value.height();
         forceFullFrame.set(true);
         reloadPerformanceSettings();
+
+        ScreenDisplay currentDisplay = display;
+        ScreenEngine currentEngine = engine;
+        if (currentDisplay != null && currentEngine != null
+                && (previousWidth != width || previousHeight != height)) {
+            try {
+                currentEngine.resize(currentDisplay, width, height);
+            } catch (Throwable throwable) {
+                lastRenderError = throwable.getClass().getSimpleName();
+            }
+        }
+    }
+
+    /**
+     * @return the renderer handle of this screen, or {@code null} while no engine is bound
+     */
+    public ScreenDisplay display() {
+        return display;
+    }
+
+    /**
+     * Lazily creates the renderer handle through the bound {@link ScreenEngine}.
+     * <p>
+     * The engine can be injected after the screen was created, so the handle is
+     * created on first use instead of in the constructor.
+     */
+    private ScreenDisplay ensureDisplay() {
+        ScreenDisplay currentDisplay = display;
+        if (currentDisplay != null) {
+            return currentDisplay;
+        }
+
+        ScreenEngine currentEngine = engine;
+        if (currentEngine == null || destroyed.get()) {
+            return null;
+        }
+
+        try {
+            ScreenDisplay created = currentEngine.create(definition);
+            if (created != null) {
+                display = created;
+            }
+            return created;
+        } catch (Throwable throwable) {
+            lastRenderError = throwable.getClass().getSimpleName();
+            return null;
+        }
     }
 
     public void reloadPerformanceSettings() {
@@ -156,11 +217,16 @@ public final class ManagedScreen {
         }
 
         World currentWorld = world;
-        ScreenDisplay currentDisplay = display;
+        ScreenDisplay currentDisplay = ensureDisplay();
+        BlockVector location = definition.location();
 
-        if (currentWorld == null || currentDisplay == null) {
+        if (currentWorld == null || location == null) {
             return;
         }
+
+        double screenX = location.getBlockX() + 0.5D;
+        double screenY = location.getBlockY() + 0.5D;
+        double screenZ = location.getBlockZ() + 0.5D;
 
         double maxDistance = definition.distance();
         double maxDistanceSquared = maxDistance * maxDistance;
@@ -176,22 +242,24 @@ public final class ManagedScreen {
                     definition)) {
                 continue;
             }
-            double dx = viewer.x() - currentDisplay.pixelWidth() / 2.0;
-            double dy = viewer.y() - currentDisplay.pixelHeight() / 2.0;
-            if (dx * dx + dy * dy > maxDistanceSquared) {
+            double dx = viewer.x() - screenX;
+            double dy = viewer.y() - screenY;
+            double dz = viewer.z() - screenZ;
+            if (dx * dx + dy * dy + dz * dz > maxDistanceSquared) {
                 continue;
             }
             shouldSee.add(viewer.player());
             if (spawnedViewers.add(viewer.player())) {
-                engine.spawn(currentDisplay, viewer.player());
+                if (currentDisplay != null && engine != null) {
+                    engine.spawn(currentDisplay, viewer.player());
+                }
             }
         }
 
         Set<UUID> remove = new HashSet<>(spawnedViewers);
         remove.removeAll(shouldSee);
         for (UUID uuid : remove) {
-            var player = org.bukkit.Bukkit.getPlayer(uuid);
-            if (player != null) {
+            if (currentDisplay != null && engine != null) {
                 engine.despawn(currentDisplay, uuid);
             }
             spawnedViewers.remove(uuid);
@@ -239,9 +307,9 @@ public final class ManagedScreen {
             return;
         }
 
-        ScreenDisplay currentDisplay = display;
+        ScreenDisplay currentDisplay = ensureDisplay();
 
-        if (currentDisplay == null) {
+        if (currentDisplay == null || engine == null) {
             return;
         }
 
@@ -312,6 +380,16 @@ public final class ManagedScreen {
         forceFullFrame.set(false);
         spawnedViewers.clear();
         pendingFrame.set(null);
+
+        ScreenDisplay currentDisplay = display;
+        ScreenEngine currentEngine = engine;
+        if (currentDisplay != null && currentEngine != null) {
+            try {
+                currentEngine.dispose(currentDisplay);
+            } catch (Throwable throwable) {
+                lastRenderError = throwable.getClass().getSimpleName();
+            }
+        }
         display = null;
     }
 
@@ -353,6 +431,4 @@ public final class ManagedScreen {
         int x = (width - graphics.getFontMetrics().stringWidth(text)) / 2;
         graphics.drawString(text, x, y);
     }
-
-    private long nextRenderNanos;
 }

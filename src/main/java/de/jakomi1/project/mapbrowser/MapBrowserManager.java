@@ -2,8 +2,10 @@ package de.jakomi1.project.mapbrowser;
 
 import de.jakomi1.command.CustomCommand;
 import de.jakomi1.command.Commands;
+import de.jakomi1.database.table.BrowserTable;
 import de.jakomi1.project.Manager;
 import de.jakomi1.project.ProjectServer;
+import de.jakomi1.project.sound.SoundBridge;
 import de.jakomi1.scheduler.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -35,7 +37,10 @@ public final class MapBrowserManager implements Manager {
     private final List<CustomCommand> commands = new ArrayList<>();
     private final AtomicInteger nextId = new AtomicInteger(1);
     private final Map<Integer, Scheduler.Task> renderTasks = new ConcurrentHashMap<>();
+    private final BrowserTable browserTable = new BrowserTable();
 
+    private SoundBridge soundBridge;
+    private boolean tableRegistered;
     private Scheduler.Task proximityTask;
     private boolean enabled;
     private String commandName = "mapbrowser";
@@ -53,6 +58,13 @@ public final class MapBrowserManager implements Manager {
         }
 
         enabled = true;
+
+        if (!tableRegistered) {
+            tableRegistered = true;
+            browserTable.register(server.plugin());
+        }
+
+        loadPersistedDisplays();
 
         registerCommand(new MapBrowserCommand(this));
 
@@ -111,6 +123,17 @@ public final class MapBrowserManager implements Manager {
 
     public MapBrowserManager engine(MapBrowserEngine engine) {
         this.engine = engine;
+        if (engine != null) {
+            for (MapBrowserDisplay display : displays.values()) {
+                if (!display.hasBrowser()) {
+                    MapBrowserInstance browser = engine.create(display.url(), display.width(), display.height());
+                    display.setBrowser(browser);
+                }
+                if (display.hasBrowser()) {
+                    startRenderLoop(display);
+                }
+            }
+        }
         return this;
     }
 
@@ -132,6 +155,46 @@ public final class MapBrowserManager implements Manager {
         return permission;
     }
 
+    /**
+     * Binds the audio bridge used for browser audio.
+     */
+    public MapBrowserManager soundBridge(SoundBridge soundBridge) {
+        this.soundBridge = soundBridge;
+        return this;
+    }
+
+    public SoundBridge soundBridge() {
+        return soundBridge;
+    }
+
+    private SoundBridge activeSoundBridge() {
+        SoundBridge current = soundBridge;
+        if (current != null) {
+            return current;
+        }
+        SoundBridge fromServer = server.soundBridge();
+        return fromServer == null ? de.jakomi1.project.sound.NoopSoundBridge.INSTANCE : fromServer;
+    }
+
+    /**
+     * Sends opus encoded browser audio to every viewer of a display.
+     *
+     * @return {@code true} if at least one viewer received the data
+     */
+    public boolean sendBrowserAudio(int id, byte[] opusAudio) {
+        MapBrowserDisplay display = displays.get(id);
+        if (display == null || opusAudio == null || opusAudio.length == 0) {
+            return false;
+        }
+
+        SoundBridge bridge = activeSoundBridge();
+        boolean sent = false;
+        for (UUID viewer : display.viewers()) {
+            sent |= bridge.playBrowserAudio(viewer, opusAudio);
+        }
+        return sent;
+    }
+
     public boolean canUse(CommandSender sender) {
         return Commands.requirePermission(sender, permission());
     }
@@ -150,11 +213,11 @@ public final class MapBrowserManager implements Manager {
 
     public int create(Player creator, String url, BlockVector location, int width, int height) {
         if (creator == null || url == null || url.isBlank() || location == null) {
-            return false;
+            return -1;
         }
 
         if (!canUse(creator)) {
-            return false;
+            return -1;
         }
 
         if (width < 1) width = 1;
@@ -174,6 +237,7 @@ public final class MapBrowserManager implements Manager {
         );
 
         displays.put(id, display);
+        persistDisplay(display);
 
         if (engine != null) {
             MapBrowserInstance browser = engine.create(display.url(), display.width(), display.height());
@@ -181,6 +245,10 @@ public final class MapBrowserManager implements Manager {
 
             if (browser == null || !browser.alive()) {
                 displays.remove(id);
+                if (tableRegistered) {
+                    browserTable.remove(id);
+                    browserTable.flushAsync();
+                }
                 return -1;
             }
 
@@ -199,6 +267,11 @@ public final class MapBrowserManager implements Manager {
 
         stopRenderLoop(id);
 
+        if (tableRegistered) {
+            browserTable.remove(id);
+            browserTable.flushAsync();
+        }
+
         if (engine != null && display.browser() != null) {
             engine.dispose(display.browser());
         }
@@ -216,6 +289,7 @@ public final class MapBrowserManager implements Manager {
         }
 
         display.setLocation(location);
+        persistDisplay(display);
 
         if (display.hasBrowser()) {
             engine.resize(display.browser(), display.width(), display.height());
@@ -233,6 +307,7 @@ public final class MapBrowserManager implements Manager {
 
         display.setWidth(width);
         display.setHeight(height);
+        persistDisplay(display);
 
         if (display.hasBrowser()) {
             engine.resize(display.browser(), display.width(), display.height());
@@ -249,6 +324,7 @@ public final class MapBrowserManager implements Manager {
         }
 
         display.setScale(scale);
+        persistDisplay(display);
 
         if (display.hasBrowser()) {
             engine.resize(display.browser(), display.width(), display.height());
@@ -264,8 +340,15 @@ public final class MapBrowserManager implements Manager {
             return false;
         }
 
+        MapBrowserInstance previous = display.browser();
+        stopRenderLoop(id);
+        if (engine != null && previous != null) {
+            engine.dispose(previous);
+        }
+
         display.setUrl(url);
         display.setBrowser(null);
+        persistDisplay(display);
 
         if (engine != null) {
             MapBrowserInstance browser = engine.create(display.url(), display.width(), display.height());
@@ -316,7 +399,7 @@ public final class MapBrowserManager implements Manager {
             return null;
         }
 
-        double maxDistance = maxDistanceBlocks == null ? PROXIMITY_DISTANCE_BLOCKS : maxDistanceBlocks;
+        double maxDistance = maxDistanceBlocks > 0 ? maxDistanceBlocks : PROXIMITY_DISTANCE_BLOCKS;
         double maxDistanceSquared = maxDistance * maxDistance;
 
         MapBrowserDisplay nearest = null;
@@ -411,56 +494,95 @@ public final class MapBrowserManager implements Manager {
         return remove(id);
     }
 
+    private void loadPersistedDisplays() {
+        for (Integer id : browserTable.keys()) {
+            MapBrowserDisplay display = MapBrowserDisplay.decode(browserTable.get(id));
+            if (display == null) {
+                continue;
+            }
+
+            displays.put(display.id(), display);
+            nextId.updateAndGet(current -> Math.max(current, display.id() + 1));
+
+            if (engine == null) {
+                continue;
+            }
+
+            MapBrowserInstance browser = engine.create(display.url(), display.width(), display.height());
+            display.setBrowser(browser);
+
+            if (browser != null && browser.alive()) {
+                startRenderLoop(display);
+            }
+        }
+    }
+
+    private void persistDisplay(MapBrowserDisplay display) {
+        if (!tableRegistered || display == null) {
+            return;
+        }
+        browserTable.put(display.id(), display.encode());
+        browserTable.flushAsync();
+    }
+
     private void checkProximity() {
         if (displays.isEmpty()) {
             return;
         }
 
         for (Player player : Bukkit.getOnlinePlayers()) {
-            MapBrowserDisplay target = null;
-            double targetDistanceSquared = -1;
+            server.scheduler().runEntity(player, () -> checkProximity(player));
+        }
+    }
 
-            for (MapBrowserDisplay display : displays.values()) {
-                if (display.world() == null || !display.world().equals(player.getWorld())) {
-                    continue;
-                }
+    private void checkProximity(Player player) {
+        if (player == null || !player.isOnline() || displays.isEmpty()) {
+            return;
+        }
 
-                double dx = player.getLocation().getX() - display.location().getBlockX();
-                double dy = player.getLocation().getY() - display.location().getBlockY();
-                double dz = player.getLocation().getZ() - display.location().getBlockZ();
+        MapBrowserDisplay target = null;
+        double targetDistanceSquared = -1;
 
-                double distanceSquared = dx * dx + dy * dy + dz * dz;
-
-                if (distanceSquared > PROXIMITY_DISTANCE_BLOCKS * PROXIMITY_DISTANCE_BLOCKS) {
-                    continue;
-                }
-
-                if (target == null || distanceSquared < targetDistanceSquared) {
-                    target = display;
-                    targetDistanceSquared = distanceSquared;
-                }
-            }
-
-            if (target == null) {
-                for (MapBrowserDisplay display : displays.values()) {
-                    display.removeViewer(player.getUniqueId());
-                }
+        for (MapBrowserDisplay display : displays.values()) {
+            if (display.world() == null || !display.world().equals(player.getWorld())) {
                 continue;
             }
 
-            if (!target.hasViewer(player.getUniqueId())) {
-                target.addViewer(player.getUniqueId());
+            double dx = player.getLocation().getX() - display.location().getBlockX();
+            double dy = player.getLocation().getY() - display.location().getBlockY();
+            double dz = player.getLocation().getZ() - display.location().getBlockZ();
+
+            double distanceSquared = dx * dx + dy * dy + dz * dz;
+
+            if (distanceSquared > PROXIMITY_DISTANCE_BLOCKS * PROXIMITY_DISTANCE_BLOCKS) {
+                continue;
             }
+
+            if (target == null || distanceSquared < targetDistanceSquared) {
+                target = display;
+                targetDistanceSquared = distanceSquared;
+            }
+        }
+
+        if (target == null) {
+            for (MapBrowserDisplay display : displays.values()) {
+                display.removeViewer(player.getUniqueId());
+            }
+            return;
+        }
+
+        if (!target.hasViewer(player.getUniqueId())) {
+            target.addViewer(player.getUniqueId());
         }
     }
 
     private void startRenderLoop(MapBrowserDisplay display) {
-        if (engine == null) {
+        if (engine == null || display == null || renderTasks.containsKey(display.id())) {
             return;
         }
 
         Scheduler.Task task = server.scheduler().runAsyncTimer(() -> {
-            MapBrowserInstance browser = display.getBrowser();
+            MapBrowserInstance browser = display.browser();
 
             if (browser == null || !browser.alive()) {
                 stopRenderLoop(display.id());
@@ -486,7 +608,12 @@ public final class MapBrowserManager implements Manager {
                     continue;
                 }
 
-                engine.renderFrame(browser, scaledPixels, scaledWidth, scaledHeight, player);
+                // Dispatching to the player's region keeps rendering Folia-safe.
+                server.scheduler().runEntity(player, () -> {
+                    if (player.isOnline()) {
+                        engine.renderFrame(browser, scaledPixels, scaledWidth, scaledHeight, player);
+                    }
+                });
             }
         }, 0L, 2L);
 

@@ -1,5 +1,6 @@
 package de.jakomi1.project.mapbrowser;
 
+import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.block.BlockFace;
 import org.bukkit.util.BlockVector;
@@ -18,13 +19,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class MapBrowserDisplay {
 
     private final int id;
-    private final String url;
     private final World world;
-    private final BlockVector location;
-    private final int width;
-    private final int height;
-    private final int scale;
     private final BlockFace facing;
+
+    private volatile String url;
+    private volatile BlockVector location;
+    private volatile int width;
+    private volatile int height;
+    private volatile int scale;
 
     private volatile MapBrowserInstance browser;
     private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
@@ -128,5 +130,73 @@ public final class MapBrowserDisplay {
     public void cleanup() {
         browser = null;
         viewers.clear();
+    }
+
+    // ------------------------------------------------------------------
+    // persistence
+    // ------------------------------------------------------------------
+
+    private static final char FIELD = '\u001F';
+
+    /**
+     * Serializes the persistent geometry and url of this display.
+     */
+    public String encode() {
+        return String.join(String.valueOf(FIELD),
+                Integer.toString(id),
+                url,
+                world == null ? "" : world.getName(),
+                Integer.toString(location.getBlockX()),
+                Integer.toString(location.getBlockY()),
+                Integer.toString(location.getBlockZ()),
+                Integer.toString(width),
+                Integer.toString(height),
+                Integer.toString(scale),
+                facing == null ? "" : facing.name());
+    }
+
+    /**
+     * Reads a display previously written by {@link #encode()}.
+     *
+     * @return the display, or {@code null} if the value is malformed or its world
+     * is not loaded
+     */
+    public static MapBrowserDisplay decode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+
+        String[] parts = raw.split(String.valueOf(FIELD), -1);
+        if (parts.length < 10) {
+            return null;
+        }
+
+        try {
+            World world = parts[2].isBlank() ? null : Bukkit.getWorld(parts[2]);
+            if (world == null) {
+                return null;
+            }
+
+            BlockVector location = new BlockVector(
+                    Integer.parseInt(parts[3]),
+                    Integer.parseInt(parts[4]),
+                    Integer.parseInt(parts[5]));
+
+            BlockFace face = parts[9].isBlank()
+                    ? BlockFace.NORTH
+                    : BlockFace.valueOf(parts[9]);
+
+            return new MapBrowserDisplay(
+                    Integer.parseInt(parts[0]),
+                    parts[1],
+                    world,
+                    location,
+                    Integer.parseInt(parts[6]),
+                    Integer.parseInt(parts[7]),
+                    Integer.parseInt(parts[8]),
+                    face);
+        } catch (RuntimeException exception) {
+            return null;
+        }
     }
 }

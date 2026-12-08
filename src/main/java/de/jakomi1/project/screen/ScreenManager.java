@@ -1,9 +1,15 @@
 package de.jakomi1.project.screen;
 
+import de.jakomi1.database.table.ScreenTable;
 import de.jakomi1.project.Manager;
 import de.jakomi1.project.ProjectServer;
+import de.jakomi1.project.sound.NoopSoundBridge;
+import de.jakomi1.project.sound.SoundBridge;
+import de.jakomi1.scheduler.Scheduler;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -11,6 +17,7 @@ import org.bukkit.util.BlockVector;
 import org.bukkit.block.BlockFace;
 
 import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * The manager owns all managed screens, their media sources, the playback controller
  * and the debug/runtime information of the screens.
  */
-public final class LuigiScreenManager implements Manager, ScreenMessages {
+public final class ScreenManager implements Manager, ScreenMessages {
 
     private final ProjectServer server;
     private ScreenEngine engine;
@@ -36,10 +43,16 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
     private final PlaybackController playback;
     private final Map<String, VoteSession> votes = new ConcurrentHashMap<>();
     private final Map<UUID, Boolean> debugToggles = new ConcurrentHashMap<>();
+    private final ScreenTable screenTable = new ScreenTable();
+    private final Map<String, ScreenDefinition> persistedDefinitions = new ConcurrentHashMap<>();
+
+    private SoundBridge soundBridge;
+    private Scheduler.Task renderTask;
+    private boolean tableRegistered;
 
     private boolean enabled;
     private boolean registerCommand = true;
-    private String commandName = "luigiscreen";
+    private String commandName = "screen";
     private String permission;
 
     private int maxScreenWidth = 10;
@@ -51,26 +64,35 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
     private boolean defaultPermissionRequired = false;
     private double defaultPlaybackTickSeconds = 1;
 
-    public LuigiScreenManager(ProjectServer server) {
+    public ScreenManager(ProjectServer server) {
         this.server = server;
         this.engine = null;
         this.playback = new PlaybackController(this);
     }
 
     @Override
-    public LuigiScreenManager enable() {
+    public ScreenManager enable() {
         if (enabled) {
             return this;
         }
 
         enabled = true;
 
-        if (registerCommand) {
-            new LuigiScreenCommand(this).register(server.plugin());
+        if (!tableRegistered) {
+            tableRegistered = true;
+            screenTable.register(server.plugin());
         }
 
+        loadPersistedScreens();
+
+        if (registerCommand) {
+            new ScreenCommand(this).register(server.plugin());
+        }
+
+        playback.loadDefinitions();
         playback.start();
 
+        renderTask = server.scheduler().runTimer(this::tickScreens, 1L, 1L);
         return this;
     }
 
@@ -82,7 +104,24 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
 
         enabled = false;
 
+        if (renderTask != null) {
+            renderTask.cancel();
+            renderTask = null;
+        }
+
         playback.stop();
+        stopSources();
+
+        for (String id : new ArrayList<>(screens.keySet())) {
+            activeSoundBridge().stopScreenAudio(screenAudioId(id));
+        }
+
+        for (ManagedScreen screen : screens.values()) {
+            screen.destroy();
+        }
+        screens.clear();
+        sources.clear();
+        persistedDefinitions.clear();
     }
 
     @Override
@@ -99,17 +138,87 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         return server;
     }
 
+    /**
+     * Binds the audio bridge used for screen and browser audio.
+     */
+    public ScreenManager soundBridge(SoundBridge soundBridge) {
+        this.soundBridge = soundBridge;
+        return this;
+    }
+
+    public SoundBridge soundBridge() {
+        return soundBridge;
+    }
+
+    private SoundBridge activeSoundBridge() {
+        SoundBridge current = soundBridge;
+        if (current != null) {
+            return current;
+        }
+        SoundBridge fromServer = server.soundBridge();
+        return fromServer == null ? NoopSoundBridge.INSTANCE : fromServer;
+    }
+
+    /**
+     * Feeds a PCM frame into the spatial audio stream of a screen.
+     *
+     * @param id       screen id
+     * @param pcmAudio mono 48kHz 16 bit frame, or {@code null} to keep the stream alive
+     * @return {@code true} if the frame was accepted
+     */
+    public boolean sendScreenAudio(String id, short[] pcmAudio) {
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        if (screen == null) {
+            return false;
+        }
+
+        World world = resolveWorld(screen);
+        BlockVector location = screen.definition().location();
+        if (world == null || location == null) {
+            return false;
+        }
+
+        return activeSoundBridge().playScreenAudio(
+                screenAudioId(screen.id()),
+                world,
+                location,
+                screen.definition().distance(),
+                pcmAudio);
+    }
+
+    /**
+     * Stops the spatial audio stream of a screen.
+     */
+    public boolean stopScreenAudio(String id) {
+        return activeSoundBridge().stopScreenAudio(screenAudioId(ScreenDefinition.normalizeId(id)));
+    }
+
+    private static UUID screenAudioId(String screenId) {
+        return UUID.nameUUIDFromBytes(("project-screen:" + screenId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private World resolveWorld(ManagedScreen screen) {
+        World world = screen.world();
+        if (world != null) {
+            return world;
+        }
+        return server.world(screen.definition().world());
+    }
+
     public ScreenEngine engine() {
         return engine;
     }
 
-    public LuigiScreenManager engine(ScreenEngine engine) {
+    public ScreenManager engine(ScreenEngine engine) {
         this.engine = engine;
+        for (ManagedScreen screen : screens.values()) {
+            screen.engine(engine);
+        }
         return this;
     }
 
-    public LuigiScreenManager commandName(String commandName) {
-        this.commandName = commandName == null || commandName.isBlank() ? "luigiscreen" : commandName;
+    public ScreenManager commandName(String commandName) {
+        this.commandName = commandName == null || commandName.isBlank() ? "screen" : commandName;
         return this;
     }
 
@@ -117,7 +226,7 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         return commandName;
     }
 
-    public LuigiScreenManager registerCommand(boolean register) {
+    public ScreenManager registerCommand(boolean register) {
         this.registerCommand = register;
         return this;
     }
@@ -126,7 +235,7 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         return registerCommand;
     }
 
-    public LuigiScreenManager permission(String permission) {
+    public ScreenManager permission(String permission) {
         this.permission = permission == null || permission.isBlank() ? null : permission;
         return this;
     }
@@ -202,42 +311,42 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         return defaultPermissionRequired;
     }
 
-    public LuigiScreenManager maxScreenWidth(int maxScreenWidth) {
+    public ScreenManager maxScreenWidth(int maxScreenWidth) {
         this.maxScreenWidth = maxScreenWidth;
         return this;
     }
 
-    public LuigiScreenManager maxScreenHeight(int maxScreenHeight) {
+    public ScreenManager maxScreenHeight(int maxScreenHeight) {
         this.maxScreenHeight = maxScreenHeight;
         return this;
     }
 
-    public LuigiScreenManager maxTotalMaps(int maxTotalMaps) {
+    public ScreenManager maxTotalMaps(int maxTotalMaps) {
         this.maxTotalMaps = maxTotalMaps;
         return this;
     }
 
-    public LuigiScreenManager defaultFps(double defaultFps) {
+    public ScreenManager defaultFps(double defaultFps) {
         this.defaultFps = defaultFps;
         return this;
     }
 
-    public LuigiScreenManager defaultDistance(double defaultDistance) {
+    public ScreenManager defaultDistance(double defaultDistance) {
         this.defaultDistance = defaultDistance;
         return this;
     }
 
-    public LuigiScreenManager defaultAutoStart(boolean defaultAutoStart) {
+    public ScreenManager defaultAutoStart(boolean defaultAutoStart) {
         this.defaultAutoStart = defaultAutoStart;
         return this;
     }
 
-    public LuigiScreenManager defaultPermissionRequired(boolean defaultPermissionRequired) {
+    public ScreenManager defaultPermissionRequired(boolean defaultPermissionRequired) {
         this.defaultPermissionRequired = defaultPermissionRequired;
         return this;
     }
 
-    public LuigiScreenManager defaultPlaybackTickSeconds(double defaultPlaybackTickSeconds) {
+    public ScreenManager defaultPlaybackTickSeconds(double defaultPlaybackTickSeconds) {
         this.defaultPlaybackTickSeconds = defaultPlaybackTickSeconds;
         return this;
     }
@@ -293,7 +402,7 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
             return Component.text("Screen not found: " + id, NamedTextColor.RED);
         }
         ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
-        ScreenSource source = screen == null ? null : sources.get(sourceKey(screen.definition().source()));
+        MediaSource source = screen == null ? null : sources.get(sourceKey(screen.definition().source()));
         return Component.text("Screen: ", NamedTextColor.GOLD)
                 .append(Component.text(definition.id(), NamedTextColor.WHITE))
                 .append(Component.text(" | Enabled: ", NamedTextColor.GOLD))
@@ -303,11 +412,14 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
                 .append(Component.text(" | FPS: ", NamedTextColor.GOLD))
                 .append(Component.text(String.format(Locale.ROOT, "%.1f", definition.fps()), NamedTextColor.WHITE))
                 .append(Component.text(" | Source: ", NamedTextColor.GOLD))
-                .append(Component.text(source == null ? "none" : source.displayValue(), NamedTextColor.WHITE));
+                .append(Component.text(source == null ? "none" : source.source().displayValue(), NamedTextColor.WHITE));
     }
 
     public boolean createScreen(String id, World world, BlockVector location, int width, int height, BlockFace facing) {
         String normalized = ScreenDefinition.normalizeId(id);
+        if (world == null || location == null || facing == null) {
+            return false;
+        }
         if (!ScreenDefinition.isValidId(normalized)) {
             return false;
         }
@@ -345,6 +457,9 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
     public boolean cloneScreen(String sourceId, String cloneId, World world, BlockVector location, BlockFace facing) {
         ManagedScreen original = screens.get(ScreenDefinition.normalizeId(sourceId));
         String normalizedClone = ScreenDefinition.normalizeId(cloneId);
+        if (world == null || location == null || facing == null) {
+            return false;
+        }
         if (original == null || !ScreenDefinition.isValidId(normalizedClone) || screens.containsKey(normalizedClone)) {
             return false;
         }
@@ -381,10 +496,19 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         MediaSource source = sources.get(sourceKey(screen.definition().source()));
         if (source != null) {
             source.detach(id);
-            source.stop();
+            if (source.screens().isEmpty()) {
+                source.stop();
+                sources.remove(sourceKey(screen.definition().source()), source);
+            }
         }
         screen.destroy();
         screens.remove(ScreenDefinition.normalizeId(id));
+        persistedDefinitions.remove(screen.definition().id());
+        if (tableRegistered) {
+            screenTable.remove(screen.definition().id());
+            screenTable.flushAsync();
+        }
+        activeSoundBridge().stopScreenAudio(screenAudioId(screen.definition().id()));
         return true;
     }
 
@@ -406,10 +530,7 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
             return false;
         }
         screen.updateDefinition(screen.definition().withEnabled(false));
-        MediaSource source = sources.get(sourceKey(screen.definition().source()));
-        if (source != null) {
-            source.stop();
-        }
+        stopSourceIfUnused(screen.definition().source());
         return true;
     }
 
@@ -464,7 +585,8 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
             return true;
         }
         screen.updateDefinition(oldDefinition.withSource(newScreenSource).withPlaylist(""));
-        return sourceFor(newScreenSource).start();
+        rebindSource(screen.id(), oldDefinition.source(), newScreenSource);
+        return true;
     }
 
     public boolean setScreenFps(String id, double fps) {
@@ -495,10 +617,7 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
             return startScreen(id);
         }
         screen.updateDefinition(screen.definition().withEnabled(false));
-        MediaSource source = sources.get(sourceKey(screen.definition().source()));
-        if (source != null) {
-            source.stop();
-        }
+        stopSourceIfUnused(screen.definition().source());
         return true;
     }
 
@@ -553,7 +672,8 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         }
         ScreenDefinition oldDefinition = screen.definition();
         screen.updateDefinition(oldDefinition.withSource(newScreenSource));
-        return sourceFor(newScreenSource).start();
+        rebindSource(screen.id(), oldDefinition.source(), newScreenSource);
+        return true;
     }
 
     public boolean showRuntimeMessage(String id, String message) {
@@ -691,13 +811,17 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         playback.stop();
         stopSources();
         for (ManagedScreen screen : screens.values()) {
+            activeSoundBridge().stopScreenAudio(screenAudioId(screen.id()));
             screen.destroy();
         }
         screens.clear();
         sources.clear();
+        persistedDefinitions.clear();
         playlists = new LinkedHashMap<>();
         events = new LinkedHashMap<>();
-        playback.reload();
+        playback.loadDefinitions();
+        loadPersistedScreens();
+        playback.start();
         return true;
     }
 
@@ -865,7 +989,7 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
             return false;
         }
         return player.hasPermission(ScreenPermissions.ADMIN)
-                || player.hasPermission("luigiscreen.menu.live");
+                || player.hasPermission(ScreenPermissions.LIVE);
     }
 
     public boolean mediaFolderSources(String folder, List<SourceType> allowedTypes) {
@@ -901,6 +1025,113 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         // studio dashboard integration point
     }
 
+    private void loadPersistedScreens() {
+        for (String id : screenTable.keys()) {
+            String raw = screenTable.get(id);
+            ScreenDefinition definition = ScreenDefinition.decode(raw);
+            if (definition == null) {
+                continue;
+            }
+
+            World world = server.world(definition.world());
+            if (world == null) {
+                continue;
+            }
+
+            if (screens.containsKey(definition.id())) {
+                continue;
+            }
+
+            register(definition, world);
+            persistedDefinitions.put(definition.id(), definition);
+        }
+    }
+
+    private void tickScreens() {
+        if (screens.isEmpty()) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+
+        // Move frames which the media sources decoded into the managed screens.
+        for (ManagedScreen screen : screens.values()) {
+            MediaSource source = sources.get(sourceKey(screen.definition().source()));
+            if (source == null) {
+                continue;
+            }
+            ScreenFrame frame = source.pollFrame();
+            if (frame != null) {
+                screen.offerFrame(frame);
+            }
+        }
+
+        refreshAllViewers();
+
+        for (ManagedScreen screen : screens.values()) {
+            BlockVector location = screen.definition().location();
+            World world = resolveWorld(screen);
+
+            if (location == null || world == null) {
+                persistIfChanged(screen);
+                continue;
+            }
+
+            if (Scheduler.isFolia()) {
+                Location target = new Location(world,
+                        location.getBlockX(), location.getBlockY(), location.getBlockZ());
+                server.scheduler().runRegion(target, () -> tickScreen(screen, now));
+            } else {
+                tickScreen(screen, now);
+            }
+        }
+    }
+
+    private void refreshAllViewers() {
+        List<ViewerPosition> positions = new ArrayList<>();
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            try {
+                Location location = player.getLocation();
+                World world = location.getWorld();
+                positions.add(new ViewerPosition(
+                        player.getUniqueId(),
+                        world == null ? "" : world.getName(),
+                        location.getX(),
+                        location.getY(),
+                        location.getZ()));
+            } catch (Throwable ignored) {
+                // A player which is being unloaded cannot be inspected safely.
+            }
+        }
+
+        for (ManagedScreen screen : screens.values()) {
+            screen.refreshViewers(positions);
+        }
+    }
+
+    private void tickScreen(ManagedScreen screen, long now) {
+        screen.flushPendingFrame(now);
+        persistIfChanged(screen);
+    }
+
+    private void persistIfChanged(ManagedScreen screen) {
+        if (screenTable == null) {
+            return;
+        }
+
+        ScreenDefinition current = screen.definition();
+        ScreenDefinition previous = persistedDefinitions.get(current.id());
+
+        if (current.equals(previous)) {
+            return;
+        }
+
+        screenTable.put(current.id(), current.encode());
+        screenTable.flushAsync();
+        persistedDefinitions.put(current.id(), current);
+    }
+
     private String sourceKey(ScreenSource source) {
         return source == null ? "" : source.key();
     }
@@ -909,6 +1140,44 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         String key = sourceKey(source);
         MediaSource mediaSource = sources.computeIfAbsent(key, ignored -> new MediaSource(source));
         return mediaSource;
+    }
+
+    /**
+     * Stops a media source when no other screen still uses it.
+     */
+    private void stopSourceIfUnused(ScreenSource source) {
+        MediaSource mediaSource = sources.get(sourceKey(source));
+        if (mediaSource != null && mediaSource.screens().size() <= 1) {
+            mediaSource.stop();
+        }
+    }
+
+    /**
+     * Moves a screen from its previous media source to a new one and releases the
+     * previous source when no other screen uses it anymore.
+     */
+    private void rebindSource(String screenId, ScreenSource previous, ScreenSource next) {
+        String previousKey = sourceKey(previous);
+        String nextKey = sourceKey(next);
+
+        MediaSource nextSource = sourceFor(next);
+        nextSource.attach(screenId);
+        nextSource.start();
+
+        if (previousKey.equals(nextKey)) {
+            return;
+        }
+
+        MediaSource previousSource = sources.get(previousKey);
+        if (previousSource == null) {
+            return;
+        }
+
+        previousSource.detach(screenId);
+        if (previousSource.screens().isEmpty()) {
+            previousSource.stop();
+            sources.remove(previousKey, previousSource);
+        }
     }
 
     private ManagedScreen register(ScreenDefinition definition, World world) {
@@ -922,6 +1191,11 @@ public final class LuigiScreenManager implements Manager, ScreenMessages {
         source.attach(definition.id());
         if (definition.enabled()) {
             source.start();
+        }
+        if (tableRegistered) {
+            screenTable.put(definition.id(), definition.encode());
+            screenTable.flushAsync();
+            persistedDefinitions.put(definition.id(), definition);
         }
         return screen;
     }

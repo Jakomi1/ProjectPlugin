@@ -10,10 +10,17 @@ version = findProperty("version") ?: "1.0.0"
 
 repositories {
     mavenCentral()
+    maven {
+        name = "henkelmax"
+        url = uri("https://maven.maxhenkel.de/repository/public/")
+    }
 }
 
 dependencies {
     paperweight.paperDevBundle("26.2.build.+")
+
+    // Simple Voice Chat API - only needed at compile time, provided by the voicechat plugin at runtime.
+    compileOnly("de.maxhenkel.voicechat:voicechat-api:2.6.27")
 }
 
 java {

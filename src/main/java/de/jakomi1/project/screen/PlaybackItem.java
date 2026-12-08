@@ -150,11 +150,4 @@ public record PlaybackItem(
                 ? List.of(SourceType.VIDEO, SourceType.IMAGE, SourceType.GIF)
                 : List.copyOf(result);
     }
-
-    private record ResolvedPlayback(
-            ScreenSource source,
-            String message,
-            long durationMillis
-    ) {
-    }
 }

@@ -42,7 +42,7 @@ public record PlaybackConditions(
         return values.isEmpty() ? "always" : String.join(" AND ", values);
     }
 
-    public List<String> failures(LuigiScreenManager manager, String screenId) {
+    public List<String> failures(ScreenManager manager, String screenId) {
         List<String> result = new ArrayList<>();
         int online = Bukkit.getOnlinePlayers().size();
         int viewers = manager.screenViewerCount(screenId);
@@ -88,7 +88,7 @@ public record PlaybackConditions(
         return result;
     }
 
-    public boolean matches(LuigiScreenManager manager, String screenId) {
+    public boolean matches(ScreenManager manager, String screenId) {
         return failures(manager, screenId).isEmpty();
     }
 

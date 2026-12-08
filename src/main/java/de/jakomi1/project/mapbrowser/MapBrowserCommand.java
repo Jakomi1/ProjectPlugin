@@ -258,7 +258,7 @@ public final class MapBrowserCommand implements CustomCommand {
 
     private void handleRemove(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sendUsage(sender);
+            sendUsageHint(sender);
             return;
         }
 
@@ -280,7 +280,7 @@ public final class MapBrowserCommand implements CustomCommand {
 
     private void handleModify(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sendUsage(sender);
+            sendUsageHint(sender);
             return;
         }
 
@@ -301,7 +301,7 @@ public final class MapBrowserCommand implements CustomCommand {
         }
 
         if (args.length < 3) {
-            sendUsage(sender);
+            sendUsageHint(sender);
             return;
         }
 
@@ -405,7 +405,7 @@ public final class MapBrowserCommand implements CustomCommand {
 
     private void handleInput(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sendUsage(sender);
+            sendUsageHint(sender);
             return;
         }
 
@@ -426,7 +426,7 @@ public final class MapBrowserCommand implements CustomCommand {
         }
 
         if (args.length < 3) {
-            sendUsage(sender);
+            sendUsageHint(sender);
             return;
         }
 
@@ -438,8 +438,8 @@ public final class MapBrowserCommand implements CustomCommand {
     }
 
     private void handleKeys(CommandSender sender, String[] args) {
-        if (args.length < 3) {
-            sendUsage(sender);
+        if (args.length < 4) {
+            sendUsageHint(sender);
             return;
         }
 
@@ -480,7 +480,7 @@ public final class MapBrowserCommand implements CustomCommand {
 
     private void handleExecuteJs(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sendUsage(sender);
+            sendUsageHint(sender);
             return;
         }
 
@@ -501,7 +501,7 @@ public final class MapBrowserCommand implements CustomCommand {
         }
 
         if (args.length < 3) {
-            sendUsage(sender);
+            sendUsageHint(sender);
             return;
         }
 
@@ -530,7 +530,7 @@ public final class MapBrowserCommand implements CustomCommand {
                 .append(message(" - Execute JavaScript on a display.", NamedTextColor.WHITE)));
     }
 
-    private void sendUsage(CommandSender sender) {
+    private void sendUsageHint(CommandSender sender) {
         sender.sendMessage(message("Usage: /" + manager.commandName() + " <subcommand>", NamedTextColor.RED));
     }
 

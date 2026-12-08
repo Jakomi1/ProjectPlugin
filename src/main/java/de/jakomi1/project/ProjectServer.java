@@ -37,7 +37,10 @@ import de.jakomi1.project.tab.TabManager;
 import de.jakomi1.project.team.TeamManager;
 import de.jakomi1.project.whitelist.WhitelistManager;
 import de.jakomi1.project.mapbrowser.MapBrowserManager;
-import de.jakomi1.project.screen.LuigiScreenManager;
+import de.jakomi1.project.screen.ScreenManager;
+import de.jakomi1.project.sound.SimpleVoiceChatSupport;
+import de.jakomi1.project.sound.SoundBridge;
+import de.jakomi1.project.sound.SoundBridgeInstaller;
 import de.jakomi1.world.WorldPerformance;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -89,7 +92,10 @@ public class ProjectServer {
     private final InteractManager interactManager;
     private final BetterBanManager betterBanManager;
     private final MapBrowserManager mapBrowserManager;
-    private final LuigiScreenManager luigiScreenManager;
+    private final ScreenManager screenManager;
+
+    private SoundBridge soundBridge;
+    private SoundBridgeInstaller soundBridgeInstaller;
 
     private final List<Manager> autoManagers;
 
@@ -144,7 +150,7 @@ public class ProjectServer {
         this.interactManager = new InteractManager(this);
         this.betterBanManager = new BetterBanManager(this);
         this.mapBrowserManager = new MapBrowserManager(this);
-        this.luigiScreenManager = new LuigiScreenManager(this);
+        this.screenManager = new ScreenManager(this);
 
         this.autoManagers = List.of(
                 dialogManager,
@@ -171,8 +177,10 @@ public class ProjectServer {
                 interactManager,
                 betterBanManager,
                 mapBrowserManager,
-                luigiScreenManager
+                screenManager
         );
+
+        this.installSoundBridge();
     }
 
     public ProjectPlugin plugin() {
@@ -327,12 +335,58 @@ public class ProjectServer {
         return mapBrowserManager;
     }
 
-    public LuigiScreenManager screens() {
-        return luigiScreenManager;
+    public ScreenManager screens() {
+        return screenManager;
     }
 
-    public LuigiScreenManager screenManager() {
-        return luigiScreenManager;
+    public ScreenManager screenManager() {
+        return screenManager;
+    }
+
+    /**
+     * @return the sound bridge, or {@code null} if Simple Voice Chat is unavailable
+     */
+    public SoundBridge soundBridge() {
+        return soundBridge;
+    }
+
+    /**
+     * Tries to install the Simple Voice Chat bridge. Safe to call multiple times and
+     * safe when Simple Voice Chat is not installed.
+     */
+    public void installSoundBridge() {
+        if (soundBridge != null) {
+            return;
+        }
+
+        if (soundBridgeInstaller != null) {
+            applySoundBridge(soundBridgeInstaller.bridge());
+            return;
+        }
+
+        if (Bukkit.getPluginManager().getPlugin("voicechat") == null) {
+            return;
+        }
+
+        try {
+            soundBridgeInstaller = SimpleVoiceChatSupport.install(this::applySoundBridge);
+            if (soundBridgeInstaller != null) {
+                applySoundBridge(soundBridgeInstaller.bridge());
+            }
+        } catch (Throwable throwable) {
+            plugin.getLogger().warning("Simple Voice Chat bridge could not be installed: "
+                    + throwable.getClass().getSimpleName());
+        }
+    }
+
+    private void applySoundBridge(SoundBridge bridge) {
+        if (bridge == null || this.soundBridge == bridge) {
+            return;
+        }
+
+        this.soundBridge = bridge;
+        screenManager.soundBridge(bridge);
+        mapBrowserManager.soundBridge(bridge);
     }
 
     public ProjectServer prefix(Component prefix) {
@@ -383,6 +437,13 @@ public class ProjectServer {
                 manager.enable();
             }
         }
+
+        // Voice chat is usually enabled after this plugin, so try again and once more
+        // after the server had time to finish enabling all plugins.
+        installSoundBridge();
+        if (soundBridge == null && Bukkit.getPluginManager().getPlugin("voicechat") != null) {
+            scheduler.runLater(this::installSoundBridge, 40L);
+        }
     }
 
     public void disable() {
@@ -419,11 +480,22 @@ public class ProjectServer {
                 interactManager,
                 betterBanManager,
                 mapBrowserManager,
-                luigiScreenManager
+                screenManager
         )) {
             if (manager.isEnabled()) {
                 manager.disable();
             }
         }
+
+        SoundBridgeInstaller installer = soundBridgeInstaller;
+        if (installer != null) {
+            try {
+                installer.close();
+            } catch (Throwable ignored) {
+                // ignore shutdown races
+            }
+        }
+        soundBridgeInstaller = null;
+        soundBridge = null;
     }
 }

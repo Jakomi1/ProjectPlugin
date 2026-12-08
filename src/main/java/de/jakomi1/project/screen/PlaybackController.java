@@ -1,7 +1,7 @@
 package de.jakomi1.project.screen;
 
+import de.jakomi1.scheduler.Scheduler;
 import org.bukkit.Bukkit;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -20,15 +20,15 @@ public final class PlaybackController {
 
     private static final long RETRY_MILLIS = 5_000;
 
-    private final LuigiScreenManager manager;
+    private final ScreenManager manager;
     private final Random random = new Random();
     private final Map<String, RuntimeState> states = new HashMap<>();
     private Map<String, Playlist> playlists = Map.of();
     private Map<String, EventDefinition> events = Map.of();
-    private BukkitTask task;
+    private Scheduler.Task task;
     private boolean running;
 
-    public PlaybackController(LuigiScreenManager manager) {
+    public PlaybackController(ScreenManager manager) {
         this.manager = manager;
     }
 
@@ -38,15 +38,33 @@ public final class PlaybackController {
         states.clear();
     }
 
+    /**
+     * Reads the playlists and events from the plugin configuration into the
+     * {@link ScreenManager} and refreshes the runtime state afterwards.
+     * <p>
+     * This is the single entry point used on enable and on {@code /screen reload},
+     * so configuration changes are picked up without a server restart.
+     */
+    public void loadDefinitions() {
+        Map<String, Playlist> loadedPlaylists = readPlaylists();
+        Map<String, EventDefinition> loadedEvents = readEvents();
+
+        manager.playlists().clear();
+        manager.playlists().putAll(loadedPlaylists);
+        manager.events().clear();
+        manager.events().putAll(loadedEvents);
+
+        reload();
+    }
+
     public void start() {
         if (task != null) {
             return;
         }
-        task = Bukkit.getScheduler().runTaskTimer(
-                manager.server().plugin(),
+        task = manager.server().scheduler().runTimer(
                 this::tick,
                 20L,
-                (long) (manager.defaultPlaybackTickSeconds() * 20L));
+                Math.max(1L, (long) (manager.defaultPlaybackTickSeconds() * 20L)));
         running = true;
         tick();
     }
@@ -664,6 +682,24 @@ public final class PlaybackController {
             result.put(id, new Playlist(id, items,
                     Math.max(0, section.getInt("history-window", 1)),
                     Math.max(0, section.getInt("category-history-window", 1))));
+        }
+        return result;
+    }
+
+    private Map<String, EventDefinition> readEvents() {
+        Map<String, EventDefinition> result = new LinkedHashMap<>();
+        org.bukkit.configuration.ConfigurationSection root = manager.config().getConfigurationSection("events");
+        if (root == null) {
+            return result;
+        }
+        for (String rawId : root.getKeys(false)) {
+            String id = ScreenDefinition.normalizeId(rawId);
+            org.bukkit.configuration.ConfigurationSection section = root.getConfigurationSection(rawId);
+            if (!ScreenDefinition.isValidId(id) || section == null) {
+                continue;
+            }
+            List<PlaybackItem> items = readItems(id, section, "items");
+            result.put(id, new EventDefinition(id, section.getInt("priority", 0), items));
         }
         return result;
     }

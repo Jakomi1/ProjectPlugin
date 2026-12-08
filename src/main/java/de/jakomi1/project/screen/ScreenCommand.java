@@ -16,11 +16,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Command which is handled by the {@link LuigiScreenManager}.
+ * Command which is handled by the {@link ScreenManager}.
  * <p>
  * The command dispatches the screen sub commands onto the manager api.
  */
-public final class LuigiScreenCommand implements CustomCommand {
+public final class ScreenCommand implements CustomCommand {
 
     private static final List<String> SUBCOMMANDS = List.of(
             "create", "clone", "list", "start", "stop", "remove",
@@ -31,9 +31,9 @@ public final class LuigiScreenCommand implements CustomCommand {
     private static final List<String> SET_PROPERTIES =
             List.of("url", "fps", "distance", "enabled", "permission");
 
-    private final LuigiScreenManager manager;
+    private final ScreenManager manager;
 
-    public LuigiScreenCommand(LuigiScreenManager manager) {
+    public ScreenCommand(ScreenManager manager) {
         this.manager = manager;
     }
 

@@ -106,4 +106,82 @@ public record ScreenDefinition(
     public BlockVector secondCorner() {
         return ScreenPolicy.secondCorner(location, facing, width, height);
     }
+
+    // ------------------------------------------------------------------
+    // persistence
+    // ------------------------------------------------------------------
+
+    private static final char FIELD = '\u001F';
+
+    /**
+     * Serializes this definition into a single database value.
+     */
+    public String encode() {
+        return String.join(String.valueOf(FIELD),
+                id,
+                source.type().id(),
+                source.value(),
+                Double.toString(fps),
+                Double.toString(distance),
+                world,
+                location == null ? "" : Integer.toString(location.getBlockX()),
+                location == null ? "" : Integer.toString(location.getBlockY()),
+                location == null ? "" : Integer.toString(location.getBlockZ()),
+                Integer.toString(width),
+                Integer.toString(height),
+                facing == null ? "" : facing.name(),
+                Boolean.toString(enabled),
+                Boolean.toString(permissionRequired),
+                playlist);
+    }
+
+    /**
+     * Reads a definition previously written by {@link #encode()}.
+     *
+     * @return the definition, or {@code null} if the value is malformed
+     */
+    public static ScreenDefinition decode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+
+        String[] parts = raw.split(String.valueOf(FIELD), -1);
+        if (parts.length < 15) {
+            return null;
+        }
+
+        try {
+            SourceType type = SourceType.parse(parts[1]);
+            if (type == null) {
+                type = SourceType.RTMP;
+            }
+
+            BlockVector location = parts[6].isBlank()
+                    ? null
+                    : new BlockVector(
+                    Integer.parseInt(parts[6]),
+                    Integer.parseInt(parts[7]),
+                    Integer.parseInt(parts[8]));
+
+            BlockFace face = parts[11].isBlank()
+                    ? BlockFace.NORTH
+                    : BlockFace.valueOf(parts[11]);
+
+            return new ScreenDefinition(
+                    parts[0],
+                    new ScreenSource(type, parts[2]),
+                    Double.parseDouble(parts[3]),
+                    Double.parseDouble(parts[4]),
+                    parts[5],
+                    location,
+                    Integer.parseInt(parts[9]),
+                    Integer.parseInt(parts[10]),
+                    face,
+                    Boolean.parseBoolean(parts[12]),
+                    Boolean.parseBoolean(parts[13]),
+                    parts[14]);
+        } catch (RuntimeException exception) {
+            return null;
+        }
+    }
 }
