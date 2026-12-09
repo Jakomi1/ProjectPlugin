@@ -370,9 +370,10 @@ public class ProjectServer {
         }
 
         try {
-            soundBridgeInstaller = SimpleVoiceChatSupport.install(this::applySoundBridge);
-            if (soundBridgeInstaller != null) {
-                applySoundBridge(soundBridgeInstaller.bridge());
+            SoundBridgeInstaller installer = SimpleVoiceChatSupport.install(this::applySoundBridge);
+            if (installer != null) {
+                soundBridgeInstaller = installer;
+                applySoundBridge(installer.bridge());
             }
         } catch (Throwable throwable) {
             plugin.getLogger().log(java.util.logging.Level.WARNING,
@@ -435,17 +436,23 @@ public class ProjectServer {
 
         stateManager.registerCommand();
 
+        // Install audio bridge before screens start so enabled screens can publish
+        // audio immediately. Voice chat may load late, so we also retry below.
+        installSoundBridge();
+
         for (Manager manager : autoManagers) {
             if (manager.defaultState()) {
                 manager.enable();
             }
         }
 
-        // Voice chat is usually enabled after this plugin, so try again and once more
-        // after the server had time to finish enabling all plugins.
+        // Voice chat is usually enabled after this plugin, so retry a few times.
+        // installSoundBridge() is idempotent and also safe when voice chat loads late.
         installSoundBridge();
-        if (soundBridge == null && Bukkit.getPluginManager().getPlugin("voicechat") != null) {
+        if (soundBridge == null) {
             scheduler.runLater(this::installSoundBridge, 40L);
+            scheduler.runLater(this::installSoundBridge, 100L);
+            scheduler.runLater(this::installSoundBridge, 200L);
         }
     }
 

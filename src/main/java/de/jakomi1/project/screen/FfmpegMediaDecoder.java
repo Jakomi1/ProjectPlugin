@@ -326,6 +326,9 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
         try (InputStream input = process.getInputStream()) {
             while (running.get()) {
                 if (!readFully(input, bytes)) {
+                    if (running.get() && "none".equals(lastError)) {
+                        lastError = "audio stream ended";
+                    }
                     return;
                 }
                 short[] samples = new short[AUDIO_SAMPLES];
@@ -334,6 +337,9 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
             }
         } catch (Throwable ignored) {
             // Audio ends with the video process; this is not a playback failure.
+            if (running.get() && "none".equals(lastError)) {
+                lastError = "audio: " + ignored.getClass().getSimpleName();
+            }
         }
     }
 

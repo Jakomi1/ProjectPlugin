@@ -653,6 +653,11 @@ public final class ScreenManager implements Manager, ScreenMessages {
         }
         MediaSource source = sourceFor(screen.id(), screen.definition().source());
         source.attach(screen.id());
+        // Explicit start should always produce a fresh decoder so a stale/dead
+        // ffmpeg or audio pipeline cannot survive a manual restart.
+        if (source.isRunning() || "error".equals(source.state())) {
+            source.stop();
+        }
         source.start();
         return true;
     }
@@ -1585,6 +1590,9 @@ public final class ScreenManager implements Manager, ScreenMessages {
 
         MediaSource nextSource = sourceFor(screenId, next);
         nextSource.attach(screenId);
+        if (nextSource.isRunning() || "error".equals(nextSource.state())) {
+            nextSource.stop();
+        }
         nextSource.start();
 
         if (previousKey.equals(nextKey)) {
