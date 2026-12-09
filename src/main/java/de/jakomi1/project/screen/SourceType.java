@@ -12,7 +12,8 @@ public enum SourceType {
     VIDEO("video", List.of("local-video")),
     IMAGE("image", List.of("local-image")),
     URL_IMAGE("url-image", List.of("image-url", "remote-image")),
-    GIF("gif", List.of());
+    GIF("gif", List.of()),
+    WEB("web", List.of("browser", "url"));
 
     private final String id;
     private final List<String> aliases;
@@ -27,7 +28,7 @@ public enum SourceType {
     }
 
     public boolean isRemote() {
-        return this == RTMP || this == MJPEG || this == URL_IMAGE;
+        return this == RTMP || this == MJPEG || this == URL_IMAGE || this == WEB;
     }
 
     public boolean usesFfmpeg() {

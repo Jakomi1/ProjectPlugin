@@ -16,11 +16,33 @@ repositories {
     }
 }
 
+// JavaFX powers the in-game web browser (map browser). The platform specific
+// jars already contain the classes and the native libraries, so they are added
+// without transitive dependencies and for the current operating system only.
+val javafxVersion = "25.0.5"
+val javafxPlatform = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = System.getProperty("os.arch").lowercase()
+    when {
+        os.contains("win") -> "win"
+        os.contains("mac") -> if (arch.contains("aarch64")) "mac-aarch64" else "mac"
+        arch.contains("aarch64") -> "linux-aarch64"
+        else -> "linux"
+    }
+}
+
 dependencies {
     paperweight.paperDevBundle("26.2.build.+")
 
     // Simple Voice Chat API - only needed at compile time, provided by the voicechat plugin at runtime.
     compileOnly("de.maxhenkel.voicechat:voicechat-api:2.6.27")
+
+    // JavaFX modules required by the off-screen WebView renderer.
+    listOf("base", "graphics", "controls", "media", "web").forEach { module ->
+        implementation("org.openjfx:javafx-$module:$javafxVersion:$javafxPlatform") {
+            isTransitive = false
+        }
+    }
 }
 
 java {

@@ -30,7 +30,7 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
 
     private static final int MAX_DECODE_WIDTH = 960;
     private static final int MAX_DECODE_HEIGHT = 540;
-    private static final int DECODE_FPS = 10;
+    private static final int DECODE_FPS = 20;
     private static final int AUDIO_SAMPLES = 960;
     private static final int AUDIO_BYTES = AUDIO_SAMPLES * 2;
 

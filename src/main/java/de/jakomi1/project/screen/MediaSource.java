@@ -22,6 +22,10 @@ public final class MediaSource {
 
     private volatile MediaDecoder decoder;
     private volatile java.util.function.Consumer<short[]> audioSink;
+    private volatile java.util.function.BooleanSupplier demand = () -> true;
+    private volatile int targetWidth = -1;
+    private volatile int targetHeight = -1;
+    private volatile double targetFps = 0.0D;
     private volatile boolean running;
     private volatile String state = "stopped";
     private volatile String lastError = "none";
@@ -67,6 +71,58 @@ public final class MediaSource {
 
     public Set<String> screens() {
         return screens;
+    }
+
+    /**
+     * @return the decoder which is currently attached, or {@code null} while the
+     * source is not running
+     */
+    public MediaDecoder decoder() {
+        return decoder;
+    }
+
+    /**
+     * Preferred output resolution for decoders which can render at arbitrary
+     * sizes (the web browser). {@code -1} keeps the native size of other media.
+     */
+    public void targetSize(int width, int height) {
+        this.targetWidth = width;
+        this.targetHeight = height;
+    }
+
+    public int targetWidth() {
+        return targetWidth;
+    }
+
+    public int targetHeight() {
+        return targetHeight;
+    }
+
+    /**
+     * Preferred output frame rate for decoders which render on demand.
+     */
+    public void targetFps(double fps) {
+        this.targetFps = fps;
+    }
+
+    public double targetFps() {
+        return targetFps;
+    }
+
+    /**
+     * Binds a check which tells expensive decoders whether anybody is currently
+     * watching. It is evaluated on the decoder thread and may be called often.
+     */
+    public void demand(java.util.function.BooleanSupplier demand) {
+        this.demand = demand == null ? () -> true : demand;
+    }
+
+    public boolean hasDemand() {
+        try {
+            return demand.getAsBoolean();
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     public boolean isAttached(String screenId) {

@@ -8,6 +8,12 @@ import org.bukkit.util.BlockVector;
  */
 public final class ScreenPolicy {
 
+    /**
+     * Number of map tiles the renderer is allowed to push per second. One map is
+     * one 128x128 update, so a 10x6 wall running at 20 fps needs 1200.
+     */
+    public static final double DEFAULT_RENDER_BUDGET = 1600.0D;
+
     private ScreenPolicy() {
     }
 

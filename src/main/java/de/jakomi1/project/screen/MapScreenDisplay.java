@@ -1,5 +1,6 @@
 package de.jakomi1.project.screen;
 
+import de.jakomi1.database.table.ScreenTileTable;
 import de.jakomi1.project.ProjectServer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -38,6 +39,10 @@ final class MapScreenDisplay implements ScreenDisplay {
     private static final int TILE_PIXELS = 128;
     private static final int TILE_AREA = TILE_PIXELS * TILE_PIXELS;
 
+    static int tilePixels() {
+        return TILE_PIXELS;
+    }
+
     private static byte[] filledTile() {
         byte[] arr = new byte[TILE_AREA];
         java.util.Arrays.fill(arr, (byte) 34);
@@ -49,9 +54,11 @@ final class MapScreenDisplay implements ScreenDisplay {
     private final World world;
     private final NamespacedKey screenKey;
     private final NamespacedKey indexKey;
+    private final ScreenTileTable tileTable;
 
     private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
     private final Map<UUID, int[]> sentVersions = new ConcurrentHashMap<>();
+    private final Set<UUID> trackedFrames = ConcurrentHashMap.newKeySet();
 
     private ScreenDefinition definition;
     private volatile int columns;
@@ -65,16 +72,30 @@ final class MapScreenDisplay implements ScreenDisplay {
     private int lastEnsureFailed = -1;
 
     MapScreenDisplay(MapScreenEngine engine, ProjectServer server, ScreenDefinition definition,
-                     World world, NamespacedKey screenKey, NamespacedKey indexKey) {
+                     World world, NamespacedKey screenKey, NamespacedKey indexKey,
+                     ScreenTileTable tileTable) {
         this.engine = engine;
         this.server = server;
         this.definition = definition;
         this.world = world;
         this.screenKey = screenKey;
         this.indexKey = indexKey;
+        this.tileTable = tileTable;
         this.columns = Math.max(1, definition.width());
         this.rows = Math.max(1, definition.height());
         buildTiles();
+    }
+
+    String id() {
+        return definition.id();
+    }
+
+    /**
+     * @return {@code true} if the entity is a frame which is currently managed by
+     * this display and must not be removed by the stale entity cleanup
+     */
+    boolean tracks(UUID entityId) {
+        return entityId != null && trackedFrames.contains(entityId);
     }
 
     @Override
@@ -133,13 +154,16 @@ final class MapScreenDisplay implements ScreenDisplay {
                 || !definition.location().equals(updated.location())
                 || definition.facing() != updated.facing();
 
-        definition = updated;
         if (!geometryChanged) {
+            definition = updated;
             return;
         }
 
+        // Remove with the *old* geometry first, otherwise the tagged scan would
+        // look at the new bounds and leave the previous frames behind.
         removeFrames();
         releaseTiles();
+        definition = updated;
         columns = safeColumns;
         rows = safeRows;
         framesCleaned = false;
@@ -155,6 +179,7 @@ final class MapScreenDisplay implements ScreenDisplay {
         alive = false;
         viewers.clear();
         sentVersions.clear();
+        trackedFrames.clear();
         removeFrames();
         releaseTiles();
         tiles = null;
@@ -291,9 +316,30 @@ final class MapScreenDisplay implements ScreenDisplay {
     private void buildTiles() {
         Tile[] next = new Tile[columns * rows];
         int index = 0;
+        boolean persisted = false;
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
-                MapView view = Bukkit.createMap(world);
+                String tileKey = tileKey(index);
+                MapView view = reuseMap(tileKey);
+                if (view != null) {
+                    // A reused view may still carry renderers from an earlier
+                    // display instance; remove them before attaching the new one.
+                    for (MapRenderer renderer : view.getRenderers()) {
+                        view.removeRenderer(renderer);
+                    }
+                } else {
+                    view = Bukkit.createMap(world);
+                    persisted = true;
+                }
+
+                if (tileTable != null) {
+                    Integer stored = tileTable.get(tileKey);
+                    if (stored == null || stored != view.getId()) {
+                        tileTable.put(tileKey, view.getId());
+                        persisted = true;
+                    }
+                }
+
                 Tile tile = new Tile(index, column, row, view);
                 view.addRenderer(tile.renderer);
                 next[index] = tile;
@@ -302,6 +348,32 @@ final class MapScreenDisplay implements ScreenDisplay {
         }
         tiles = next;
         framesSpawned = false;
+        if (persisted && tileTable != null) {
+            tileTable.flushAsync();
+        }
+    }
+
+    private String tileKey(int index) {
+        return definition.id() + ":" + index;
+    }
+
+    /**
+     * Reuses a previously persisted map id so restarts and reloads do not
+     * permanently create new maps in the world data.
+     */
+    private MapView reuseMap(String tileKey) {
+        if (tileTable == null) {
+            return null;
+        }
+        Integer mapId = tileTable.get(tileKey);
+        if (mapId == null) {
+            return null;
+        }
+        try {
+            return Bukkit.getMap(mapId);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private void releaseTiles() {
@@ -322,7 +394,7 @@ final class MapScreenDisplay implements ScreenDisplay {
 
     private void ensureFrames() {
         Tile[] currentTiles = tiles;
-        if (currentTiles == null || !alive) {
+        if (currentTiles == null || !alive || viewers.isEmpty()) {
             return;
         }
 
@@ -344,9 +416,21 @@ final class MapScreenDisplay implements ScreenDisplay {
             if (tile.frameId != null) {
                 Entity existing = world.getEntity(tile.frameId);
                 if (existing instanceof ItemFrame && existing.isValid()) {
+                    trackedFrames.add(tile.frameId);
                     spawned++;
                     continue;
                 }
+                // An unloaded chunk does not return its entities. Keep the id in
+                // that case, otherwise the old frame would survive in the chunk
+                // and we would spawn a duplicate once it loads again.
+                BlockVector location = tileLocation(tile.column, tile.row);
+                if (location != null
+                        && !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) {
+                    failed++;
+                    complete = false;
+                    continue;
+                }
+                trackedFrames.remove(tile.frameId);
                 tile.frameId = null;
             }
             if (spawnFrame(tile)) {
@@ -399,6 +483,7 @@ final class MapScreenDisplay implements ScreenDisplay {
                 created.getPersistentDataContainer().set(indexKey, PersistentDataType.INTEGER, tile.index);
             });
             tile.frameId = frame.getUniqueId();
+            trackedFrames.add(tile.frameId);
             return true;
         } catch (Throwable throwable) {
             Bukkit.getLogger().warning("[Screen] spawnFrame failed screen=" + definition.id() + " tile=" + tile.index + " at " + blockX + "," + blockY + "," + blockZ + ": " + throwable);
@@ -446,9 +531,15 @@ final class MapScreenDisplay implements ScreenDisplay {
                 if (frameId == null) {
                     continue;
                 }
-                Entity entity = world.getEntity(frameId);
-                if (entity != null) {
-                    removeEntitySafely(entity);
+                trackedFrames.remove(frameId);
+                try {
+                    Entity entity = world.getEntity(frameId);
+                    if (entity != null) {
+                        removeEntitySafely(entity);
+                    }
+                } catch (Throwable ignored) {
+                    // Folia may refuse entity access from a foreign thread; the
+                    // tagged bound scan below removes the frame region-safely.
                 }
                 tile.frameId = null;
             }
@@ -468,6 +559,7 @@ final class MapScreenDisplay implements ScreenDisplay {
             if (bounds == null) {
                 return;
             }
+            String screenId = definition.id();
             Location center = new Location(world, bounds.centerX(), bounds.centerY(), bounds.centerZ());
             server.scheduler().runRegion(center, () -> {
                 try {
@@ -475,9 +567,9 @@ final class MapScreenDisplay implements ScreenDisplay {
                             center, bounds.radiusX(), bounds.radiusY(), bounds.radiusZ()));
                     for (Entity entity : entities) {
                         boolean taggedScreenEntity = (entity instanceof ItemFrame || entity instanceof org.bukkit.entity.ItemDisplay)
-                                && definition.id().equals(entity.getPersistentDataContainer()
+                                && screenId.equals(entity.getPersistentDataContainer()
                                 .get(screenKey, PersistentDataType.STRING));
-                        if (taggedScreenEntity) {
+                        if (taggedScreenEntity && !trackedFrames.contains(entity.getUniqueId())) {
                             if (Bukkit.isOwnedByCurrentRegion(entity)) {
                                 entity.remove();
                             } else {

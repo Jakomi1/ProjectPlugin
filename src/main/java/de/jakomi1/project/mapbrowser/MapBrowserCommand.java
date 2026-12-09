@@ -24,7 +24,7 @@ import java.util.Locale;
 public final class MapBrowserCommand implements CustomCommand {
 
     private static final List<String> SUBCOMMANDS = List.of(
-            "create", "list", "remove", "modify", "near", "input", "keys", "executejs"
+            "create", "list", "remove", "modify", "near", "input", "keys", "click", "executejs"
     );
 
     private final MapBrowserManager manager;
@@ -85,6 +85,7 @@ public final class MapBrowserCommand implements CustomCommand {
             case "near" -> handleNear(sender);
             case "input" -> handleInput(sender, args);
             case "keys" -> handleKeys(sender, args);
+            case "click" -> handleClick(sender, args);
             case "executejs" -> handleExecuteJs(sender, args);
             default -> sendHelp(sender);
         }
@@ -118,7 +119,7 @@ public final class MapBrowserCommand implements CustomCommand {
             return List.of("<x>", "<y>", "<z>", "<url>", "[width]", "[height]");
         }
 
-        if (args.length == 2 && List.of("remove", "modify", "input", "keys", "executejs").contains(subCommand)) {
+        if (args.length == 2 && List.of("remove", "modify", "input", "keys", "click", "executejs").contains(subCommand)) {
             return matching(manager.displayIds().stream().map(String::valueOf).toList(), args[1]);
         }
 
@@ -153,11 +154,9 @@ public final class MapBrowserCommand implements CustomCommand {
 
         if (subCommand.equals("keys")) {
             if (args.length == 3) {
-                return manager.engine() == null
-                        ? List.of()
-                        : KeyMap.getKeyNames().stream()
-                                .filter(key -> key.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT)))
-                                .toList();
+                return KeyMap.getKeyNames().stream()
+                        .filter(key -> key.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT)))
+                        .toList();
             }
             if (args.length == 4) {
                 return List.of("pressDown", "pressUp", "click");
@@ -172,15 +171,23 @@ public final class MapBrowserCommand implements CustomCommand {
             return List.of();
         }
 
+        if (subCommand.equals("click")) {
+            if (args.length == 3) {
+                return List.of("<x 0..1>");
+            }
+            if (args.length == 4) {
+                return List.of("<y 0..1>");
+            }
+            if (args.length == 5) {
+                return List.of("left", "right", "middle");
+            }
+            return List.of();
+        }
+
         return List.of();
     }
 
     private void handleCreate(CommandSender sender, String[] args) {
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage(message("This command can only be used by a player.", NamedTextColor.RED));
-            return;
-        }
-
         if (args.length < 5) {
             sender.sendMessage(message("Usage: /" + manager.commandName() + " create <x> <y> <z> <url> [width] [height]", NamedTextColor.RED));
             return;
@@ -210,7 +217,7 @@ public final class MapBrowserCommand implements CustomCommand {
 
         BlockVector location = new BlockVector((int) Math.round(x), (int) Math.round(y), (int) Math.round(z));
 
-        int id = manager.create(player, url, location, width, height);
+        int id = manager.create(sender, url, location, width, height);
 
         if (id < 0) {
             sender.sendMessage(message("Failed to create map display.", NamedTextColor.RED));
@@ -221,11 +228,6 @@ public final class MapBrowserCommand implements CustomCommand {
     }
 
     private void handleList(CommandSender sender) {
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage(message("This command can only be used by a player.", NamedTextColor.RED));
-            return;
-        }
-
         List<Integer> ids = manager.displayIds();
 
         if (ids.isEmpty()) {
@@ -478,6 +480,51 @@ public final class MapBrowserCommand implements CustomCommand {
         }
     }
 
+    private void handleClick(CommandSender sender, String[] args) {
+        if (args.length < 4) {
+            sendUsageHint(sender);
+            return;
+        }
+
+        int id;
+
+        try {
+            id = Integer.parseInt(args[1]);
+        } catch (NumberFormatException exception) {
+            sender.sendMessage(message("Invalid ID format. It must be a number.", NamedTextColor.RED));
+            return;
+        }
+
+        var display = manager.display(id);
+
+        if (display == null) {
+            sender.sendMessage(message("Map display with ID #" + id + " not found.", NamedTextColor.RED));
+            return;
+        }
+
+        double x;
+        double y;
+
+        try {
+            x = Double.parseDouble(args[2]);
+            y = Double.parseDouble(args[3]);
+        } catch (NumberFormatException exception) {
+            sender.sendMessage(message("Invalid position. Use values between 0 and 1.", NamedTextColor.RED));
+            return;
+        }
+
+        String button = args.length > 4 ? args[4].toLowerCase(Locale.ROOT) : "left";
+
+        if (!List.of("left", "right", "middle").contains(button)) {
+            sender.sendMessage(message("Invalid button. Use: left, right, or middle.", NamedTextColor.RED));
+            return;
+        }
+
+        if (manager.click(id, x, y, button)) {
+            sender.sendMessage(message("Clicked display #" + id + " (" + button + ").", NamedTextColor.GREEN));
+        }
+    }
+
     private void handleExecuteJs(CommandSender sender, String[] args) {
         if (args.length < 2) {
             sendUsageHint(sender);
@@ -526,6 +573,8 @@ public final class MapBrowserCommand implements CustomCommand {
                 .append(message(" - Send text input to a display.", NamedTextColor.WHITE)));
         sender.sendMessage(message("/" + manager.commandName() + " keys <id> <key> <action>", NamedTextColor.AQUA)
                 .append(message(" - Send a key event to a display.", NamedTextColor.WHITE)));
+        sender.sendMessage(message("/" + manager.commandName() + " click <id> <x> <y> [button]", NamedTextColor.AQUA)
+                .append(message(" - Click at a relative position (0..1).", NamedTextColor.WHITE)));
         sender.sendMessage(message("/" + manager.commandName() + " executeJs <id> <code|path.js>", NamedTextColor.AQUA)
                 .append(message(" - Execute JavaScript on a display.", NamedTextColor.WHITE)));
     }

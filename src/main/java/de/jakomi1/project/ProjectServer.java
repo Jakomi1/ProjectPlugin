@@ -152,7 +152,7 @@ public class ProjectServer {
         this.betterBanManager = new BetterBanManager(this);
         this.mapBrowserManager = new MapBrowserManager(this);
         this.screenManager = new ScreenManager(this);
-        this.screenManager.engine(new MapScreenEngine(this));
+        this.screenManager.engine(new MapScreenEngine(this, this.screenManager.tileTable()));
 
         this.autoManagers = List.of(
                 dialogManager,
@@ -178,8 +178,8 @@ public class ProjectServer {
                 joinManager,
                 interactManager,
                 betterBanManager,
-                mapBrowserManager,
-                screenManager
+                screenManager,
+                mapBrowserManager
         );
 
         this.installSoundBridge();

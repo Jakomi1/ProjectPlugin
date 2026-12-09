@@ -20,6 +20,9 @@ public final class FfmpegMediaDecoderFactory implements MediaDecoderFactory {
             return null;
         }
         SourceType type = source.source().type();
+        if (type == SourceType.WEB) {
+            return new WebMediaDecoder(source);
+        }
         if (type == SourceType.IMAGE || type == SourceType.URL_IMAGE) {
             return new ImageMediaDecoder(source, dataFolder);
         }

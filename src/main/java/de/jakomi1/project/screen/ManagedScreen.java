@@ -59,7 +59,8 @@ public final class ManagedScreen {
         this.world = world;
         this.width = definition.width();
         this.height = definition.height();
-        this.effectiveFps = ScreenPolicy.effectiveFps(definition.fps(), false, width, height, 400, 0.2);
+        this.effectiveFps = ScreenPolicy.effectiveFps(definition.fps(), false, width, height,
+                ScreenPolicy.DEFAULT_RENDER_BUDGET, 0.2);
     }
 
     public String id() {
@@ -146,7 +147,7 @@ public final class ManagedScreen {
                 true,
                 width,
                 height,
-                400,
+                ScreenPolicy.DEFAULT_RENDER_BUDGET,
                 0.2);
         maxDeltaMaps = 256;
     }
@@ -177,8 +178,20 @@ public final class ManagedScreen {
         return spawnedViewers.size();
     }
 
+    public Set<UUID> viewerIds() {
+        return Set.copyOf(spawnedViewers);
+    }
+
     public boolean hasViewers() {
         return !spawnedViewers.isEmpty();
+    }
+
+    /**
+     * @return whether at least one player is currently close enough to watch the
+     * screen, regardless of whether frames have already been spawned for them
+     */
+    public boolean hasDesiredViewers() {
+        return !desiredViewers.isEmpty();
     }
 
     public boolean hasViewerWithPermission(String permission) {
@@ -218,7 +231,7 @@ public final class ManagedScreen {
         World currentWorld = world;
         BlockVector location = definition.location();
 
-        if (currentWorld == null || location == null) {
+        if (!definition.enabled() || currentWorld == null || location == null) {
             desiredViewers = Set.of();
             return;
         }
@@ -288,6 +301,14 @@ public final class ManagedScreen {
             return;
         }
 
+        // A stopped screen must not recreate its display (and with it frames,
+        // maps or audio) just because viewers are still nearby.
+        if (!definition.enabled()) {
+            pendingFrame.set(null);
+            desiredViewers = Set.of();
+            return;
+        }
+
         ScreenEngine currentEngine = engine;
         ScreenDisplay currentDisplay = ensureDisplay();
 
@@ -306,6 +327,15 @@ public final class ManagedScreen {
 
         syncViewers(currentEngine, currentDisplay);
 
+        // Without a viewer there is nothing to display. Do not spawn or keep any
+        // frames around: the screen would otherwise leave invisible entities in
+        // the world and burn CPU for an audience of zero.
+        if (spawnedViewers.isEmpty()) {
+            pendingFrame.set(null);
+            forceFullFrame.set(false);
+            return;
+        }
+
         boolean fullFrame = forceFullFrame.get();
         if (!fullFrame && System.nanoTime() < nextRenderNanos) {
             return;
@@ -320,20 +350,6 @@ public final class ManagedScreen {
 
         long interval = Math.max(50_000_000L, Math.round(1_000_000_000.0 / effectiveFps));
         nextRenderNanos = System.nanoTime() + interval;
-
-        if (spawnedViewers.isEmpty()) {
-            // Keep rendering/frames alive so the screen is visible even before viewer tracking catches up.
-            try {
-                currentEngine.spawn(currentDisplay, UUID.nameUUIDFromBytes(("screen:" + definition.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-            } catch (Throwable ignored) {
-            }
-            lastRenderError = "no-viewer";
-            long nowMs = System.currentTimeMillis();
-            if (nowMs - lastDebugLogMillis > 5000L) {
-                lastDebugLogMillis = nowMs;
-                ScreenDebug.info("[Screen] " + definition.id() + " no-viewer desired=" + desiredViewers.size() + " spawned=" + spawnedViewers.size() + " state=hasFrame (forcing spawn)");
-            }
-        }
 
         long renderStarted = System.nanoTime();
 
@@ -414,6 +430,31 @@ public final class ManagedScreen {
 
     public double effectiveFps() {
         return effectiveFps;
+    }
+
+    /**
+     * Removes the rendered display (frames, maps, tiles) but keeps the screen
+     * definition. The next {@link #flushPendingFrame(long)} recreates the
+     * display, which makes {@code stop} remove every world entity while a later
+     * {@code start} can still bring the same screen back.
+     */
+    public void clearDisplay() {
+        ScreenDisplay currentDisplay = display;
+        ScreenEngine currentEngine = engine;
+        if (currentDisplay != null && currentEngine != null) {
+            try {
+                currentEngine.dispose(currentDisplay);
+            } catch (Throwable throwable) {
+                lastRenderError = throwable.getClass().getSimpleName();
+            }
+        }
+        display = null;
+        displayDefinition = null;
+        spawnedViewers.clear();
+        desiredViewers = Set.of();
+        pendingFrame.set(null);
+        forceFullFrame.set(false);
+        geometryPending.set(false);
     }
 
     public void destroy() {

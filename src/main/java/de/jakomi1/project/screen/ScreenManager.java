@@ -1,6 +1,7 @@
 package de.jakomi1.project.screen;
 
 import de.jakomi1.database.table.ScreenTable;
+import de.jakomi1.database.table.ScreenTileTable;
 import de.jakomi1.project.Manager;
 import de.jakomi1.project.ProjectServer;
 import de.jakomi1.project.sound.NoopSoundBridge;
@@ -9,6 +10,7 @@ import de.jakomi1.scheduler.Scheduler;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -23,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -44,12 +47,15 @@ public final class ScreenManager implements Manager, ScreenMessages {
     private final Map<String, VoteSession> votes = new ConcurrentHashMap<>();
     private final Map<UUID, Boolean> debugToggles = new ConcurrentHashMap<>();
     private final ScreenTable screenTable = new ScreenTable();
+    private final ScreenTileTable tileTable = new ScreenTileTable();
     private final Map<String, ScreenDefinition> persistedDefinitions = new ConcurrentHashMap<>();
 
     private SoundBridge soundBridge;
     private MediaDecoderFactory decoderFactory;
     private Scheduler.Task renderTask;
     private boolean tableRegistered;
+    private boolean tileTableRegistered;
+    private ScreenEntityListener entityListener;
 
     private boolean enabled;
     private boolean registerCommand = true;
@@ -86,8 +92,17 @@ public final class ScreenManager implements Manager, ScreenMessages {
             tableRegistered = true;
             screenTable.register(server.plugin());
         }
+        if (!tileTableRegistered) {
+            tileTableRegistered = true;
+            tileTable.register(server.plugin());
+        }
 
         loadPersistedScreens();
+
+        if (entityListener == null) {
+            entityListener = new ScreenEntityListener(this);
+            entityListener.register(server.plugin());
+        }
 
         if (registerCommand) {
             new ScreenCommand(this).register(server.plugin());
@@ -97,6 +112,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         playback.start();
 
         renderTask = server.scheduler().runTimer(this::tickScreens, 1L, 1L);
+        server.scheduler().runLater(this::cleanupLoadedChunks, 40L);
         return this;
     }
 
@@ -126,6 +142,13 @@ public final class ScreenManager implements Manager, ScreenMessages {
         screens.clear();
         sources.clear();
         persistedDefinitions.clear();
+
+        if (entityListener != null) {
+            entityListener.unregister();
+            entityListener = null;
+        }
+
+        JavaFxWebRuntime.shutdown();
     }
 
     @Override
@@ -255,6 +278,51 @@ public final class ScreenManager implements Manager, ScreenMessages {
 
     public ScreenEngine engine() {
         return engine;
+    }
+
+    /**
+     * Shared map-id table used by the map engine to reuse map views across
+     * restarts and reloads instead of permanently creating new maps.
+     */
+    public ScreenTileTable tileTable() {
+        return tileTable;
+    }
+
+    /**
+     * Removes stale screen entities in a chunk. Called by the chunk load
+     * listener and by the startup scan.
+     */
+    public void cleanupChunk(Chunk chunk) {
+        ScreenEngine currentEngine = engine;
+        if (currentEngine == null || chunk == null) {
+            return;
+        }
+        try {
+            currentEngine.cleanupChunk(chunk);
+        } catch (Throwable ignored) {
+            // Cleanup is best effort and must never break chunk loading.
+        }
+    }
+
+    private void cleanupLoadedChunks() {
+        if (!enabled) {
+            return;
+        }
+        for (World world : Bukkit.getWorlds()) {
+            Chunk[] loaded;
+            try {
+                loaded = world.getLoadedChunks();
+            } catch (Throwable ignored) {
+                continue;
+            }
+            for (Chunk chunk : loaded) {
+                Location location = new Location(world,
+                        (chunk.getX() << 4) + 8.0D,
+                        world.getMinHeight(),
+                        (chunk.getZ() << 4) + 8.0D);
+                server.scheduler().runRegion(location, () -> cleanupChunk(chunk));
+            }
+        }
     }
 
     public ScreenManager engine(ScreenEngine engine) {
@@ -450,7 +518,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return Component.text("Screen not found: " + id, NamedTextColor.RED);
         }
         ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
-        MediaSource source = screen == null ? null : sources.get(sourceKey(screen.definition().source()));
+        MediaSource source = screen == null ? null : sources.get(sourceKey(screen.id(), screen.definition().source()));
         return Component.text("Screen: ", NamedTextColor.GOLD)
                 .append(Component.text(definition.id(), NamedTextColor.WHITE))
                 .append(Component.text(" | Enabled: ", NamedTextColor.GOLD))
@@ -508,7 +576,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         ManagedScreen screen = register(definition, world);
 
         if (definition.enabled()) {
-            MediaSource mediaSource = sourceFor(effectiveSource);
+            MediaSource mediaSource = sourceFor(normalized, effectiveSource);
             mediaSource.attach(normalized);
             mediaSource.start();
         }
@@ -546,7 +614,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         }
         ManagedScreen screen = register(clone, world);
         if (clone.enabled()) {
-            sourceFor(clone.source()).start();
+            sourceFor(clone.id(), clone.source()).start();
         }
         return true;
     }
@@ -556,12 +624,12 @@ public final class ScreenManager implements Manager, ScreenMessages {
         if (screen == null) {
             return false;
         }
-        MediaSource source = sources.get(sourceKey(screen.definition().source()));
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
         if (source != null) {
             source.detach(id);
             if (source.screens().isEmpty()) {
                 source.stop();
-                sources.remove(sourceKey(screen.definition().source()), source);
+                sources.remove(sourceKey(screen.id(), screen.definition().source()), source);
             }
         }
         screen.destroy();
@@ -583,7 +651,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         if (!screen.enabled()) {
             screen.updateDefinition(screen.definition().withEnabled(true));
         }
-        MediaSource source = sourceFor(screen.definition().source());
+        MediaSource source = sourceFor(screen.id(), screen.definition().source());
         source.attach(screen.id());
         source.start();
         return true;
@@ -594,9 +662,40 @@ public final class ScreenManager implements Manager, ScreenMessages {
         if (screen == null) {
             return false;
         }
+        stopScreenInternal(screen);
+        return true;
+    }
+
+    /**
+     * Stops a screen and removes everything it rendered. The definition is kept
+     * (disabled) so the same screen can be started again later.
+     */
+    private void stopScreenInternal(ManagedScreen screen) {
+        if (screen == null) {
+            return;
+        }
         screen.updateDefinition(screen.definition().withEnabled(false));
         releaseSource(screen);
-        return true;
+        activeSoundBridge().stopScreenAudio(screenAudioId(screen.id()));
+        clearDisplaySoon(screen);
+    }
+
+    private void clearDisplaySoon(ManagedScreen screen) {
+        World world = resolveWorld(screen);
+        BlockVector location = screen.definition().location();
+        if (world == null || location == null) {
+            screen.clearDisplay();
+            return;
+        }
+        Location target = new Location(world,
+                location.getBlockX(), location.getBlockY(), location.getBlockZ());
+        server.scheduler().runRegion(target, () -> {
+            try {
+                screen.clearDisplay();
+            } catch (Throwable ignored) {
+                // Cleanup is best effort; the chunk load scan is the safety net.
+            }
+        });
     }
 
     public int startAllScreens() {
@@ -611,7 +710,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         for (String id : screenIds()) {
             ManagedScreen screen = screens.get(id);
             if (screen != null && screen.enabled()) {
-                MediaSource source = sourceFor(screen.definition().source());
+                MediaSource source = sourceFor(screen.id(), screen.definition().source());
                 source.attach(screen.id());
                 source.start();
             }
@@ -624,18 +723,24 @@ public final class ScreenManager implements Manager, ScreenMessages {
         for (String id : screenIds()) {
             ManagedScreen screen = screens.get(id);
             if (screen != null && screen.enabled()) {
-                screen.updateDefinition(screen.definition().withEnabled(false));
                 changed++;
             }
         }
         for (ManagedScreen screen : screens.values()) {
-            releaseSource(screen);
+            stopScreenInternal(screen);
         }
         return changed;
     }
 
     public boolean setScreenUrl(String id, String url) {
-        return setScreenSource(id, ScreenSource.rtmp(url));
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        if (screen == null) {
+            return false;
+        }
+        ScreenSource next = screen.definition().source().type() == SourceType.WEB
+                ? ScreenSource.web(url)
+                : ScreenSource.rtmp(url);
+        return setScreenSource(id, next);
     }
 
     public boolean setScreenSource(String id, ScreenSource newScreenSource) {
@@ -735,6 +840,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return false;
         }
         screen.updateDefinition(screen.definition().withGeometry(world.getName(), location, width, height, facing));
+        applyWebTarget(screen);
         return true;
     }
 
@@ -843,9 +949,9 @@ public final class ScreenManager implements Manager, ScreenMessages {
         if (screen == null) {
             return "screen-missing";
         }
-        MediaSource source = sources.get(sourceKey(screen.definition().source()));
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
         if (source == null) {
-            return "source-missing key=" + sourceKey(screen.definition().source());
+            return "source-missing key=" + sourceKey(screen.id(), screen.definition().source());
         }
         return "state=" + source.state()
                 + " err=" + source.lastError()
@@ -864,12 +970,90 @@ public final class ScreenManager implements Manager, ScreenMessages {
         return screen == null ? 0 : screen.viewers();
     }
 
+    public Set<UUID> screenViewerIds(String id) {
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        return screen == null ? Set.of() : screen.viewerIds();
+    }
+
+    // ------------------------------------------------------------------
+    // web browser interaction
+    // ------------------------------------------------------------------
+
+    /**
+     * @return the browser decoder of a web screen, or {@code null} for other
+     * screens and while the browser is not running
+     */
+    public WebMediaDecoder webDecoder(String id) {
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        if (screen == null || screen.definition().source().type() != SourceType.WEB) {
+            return null;
+        }
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
+        if (source == null) {
+            return null;
+        }
+        MediaDecoder decoder = source.decoder();
+        return decoder instanceof WebMediaDecoder web ? web : null;
+    }
+
+    public boolean webInput(String id, String text) {
+        WebMediaDecoder decoder = webDecoder(id);
+        return decoder != null && decoder.sendText(text);
+    }
+
+    public boolean webKey(String id, String keyName, String action) {
+        WebMediaDecoder decoder = webDecoder(id);
+        return decoder != null && decoder.handleKey(keyName, action);
+    }
+
+    public boolean webScript(String id, String script) {
+        WebMediaDecoder decoder = webDecoder(id);
+        return decoder != null && decoder.executeJavaScript(script);
+    }
+
+    public boolean webClick(String id, double xRatio, double yRatio, String button) {
+        WebMediaDecoder decoder = webDecoder(id);
+        return decoder != null && decoder.click(xRatio, yRatio, button);
+    }
+
+    public boolean webReload(String id) {
+        WebMediaDecoder decoder = webDecoder(id);
+        return decoder != null && decoder.reload();
+    }
+
+    public boolean webLoadUrl(String id, String url) {
+        WebMediaDecoder decoder = webDecoder(id);
+        return decoder != null && decoder.loadUrl(url);
+    }
+
+    /**
+     * Changes the render resolution of a running browser, for example when the
+     * display is resized or scaled.
+     */
+    public boolean setWebResolution(String id, int width, int height) {
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        if (screen == null || screen.definition().source().type() != SourceType.WEB
+                || width < 1 || height < 1) {
+            return false;
+        }
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
+        if (source == null) {
+            return false;
+        }
+        source.targetSize(width, height);
+        MediaDecoder decoder = source.decoder();
+        if (decoder instanceof WebMediaDecoder web) {
+            web.resize(width, height);
+        }
+        return true;
+    }
+
     public ScreenHealth screenHealth(String id) {
         ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
         if (screen == null) {
             return null;
         }
-        MediaSource source = sources.get(sourceKey(screen.definition().source()));
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
         ScreenFrame frame = source == null ? null : source.peekFrame();
         return new ScreenHealth(
                 source == null ? "stopped" : source.state(),
@@ -985,6 +1169,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         playback.loadDefinitions();
         loadPersistedScreens();
         playback.start();
+        server.scheduler().runLater(this::cleanupLoadedChunks, 20L);
         return true;
     }
 
@@ -1074,7 +1259,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         if (screen == null) {
             return null;
         }
-        MediaSource source = sources.get(sourceKey(screen.definition().source()));
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
         if (source == null || !source.hasFrame()) {
             return null;
         }
@@ -1097,7 +1282,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
         if (screen == null) {
             return 0;
         }
-        MediaSource source = sources.get(sourceKey(screen.definition().source()));
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
         return source == null ? 0 : source.lastFrameAgeMillis();
     }
 
@@ -1306,10 +1491,66 @@ public final class ScreenManager implements Manager, ScreenMessages {
         return source == null ? "" : source.key();
     }
 
+    /**
+     * Web browsers keep their own page state and view size, so every browser
+     * screen owns a dedicated source instead of sharing one by url. Media
+     * sources (streams, videos, images) keep sharing by their source key.
+     */
+    private String sourceKey(String screenId, ScreenSource source) {
+        String base = sourceKey(source);
+        if (source == null || source.type() != SourceType.WEB) {
+            return base;
+        }
+        return base + "\u0000" + ScreenDefinition.normalizeId(screenId);
+    }
+
     private MediaSource sourceFor(ScreenSource source) {
         String key = sourceKey(source);
         MediaSource mediaSource = sources.computeIfAbsent(key, ignored -> createSource(source));
         return mediaSource;
+    }
+
+    private MediaSource sourceFor(String screenId, ScreenSource source) {
+        String key = sourceKey(screenId, source);
+        MediaSource mediaSource = sources.computeIfAbsent(key, ignored -> createSource(source));
+        configureWebSource(screenId, mediaSource);
+        return mediaSource;
+    }
+
+    /**
+     * Passes the current wall size and viewer demand to a browser source so the
+     * WebView only renders while somebody can actually see the screen.
+     */
+    private void configureWebSource(String screenId, MediaSource mediaSource) {
+        if (mediaSource == null) {
+            return;
+        }
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(screenId));
+        if (screen == null || screen.definition().source().type() != SourceType.WEB) {
+            return;
+        }
+        mediaSource.targetSize(
+                Math.max(1, screen.width()) * MapScreenDisplay.tilePixels(),
+                Math.max(1, screen.height()) * MapScreenDisplay.tilePixels());
+        mediaSource.targetFps(Math.max(1.0D, Math.min(20.0D, screen.definition().fps())));
+        mediaSource.demand(screen::hasDesiredViewers);
+    }
+
+    private void applyWebTarget(ManagedScreen screen) {
+        if (screen == null || screen.definition().source().type() != SourceType.WEB) {
+            return;
+        }
+        MediaSource source = sources.get(sourceKey(screen.id(), screen.definition().source()));
+        if (source == null) {
+            return;
+        }
+        configureWebSource(screen.id(), source);
+        MediaDecoder decoder = source.decoder();
+        if (decoder instanceof WebMediaDecoder web) {
+            web.resize(
+                    Math.max(1, screen.width()) * MapScreenDisplay.tilePixels(),
+                    Math.max(1, screen.height()) * MapScreenDisplay.tilePixels());
+        }
     }
 
     /**
@@ -1321,7 +1562,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return;
         }
         ScreenSource source = screen.definition().source();
-        String key = sourceKey(source);
+        String key = sourceKey(screen.id(), source);
         MediaSource mediaSource = sources.get(key);
         if (mediaSource == null) {
             return;
@@ -1339,10 +1580,10 @@ public final class ScreenManager implements Manager, ScreenMessages {
      * previous source when no other screen uses it anymore.
      */
     private void rebindSource(String screenId, ScreenSource previous, ScreenSource next) {
-        String previousKey = sourceKey(previous);
-        String nextKey = sourceKey(next);
+        String previousKey = sourceKey(screenId, previous);
+        String nextKey = sourceKey(screenId, next);
 
-        MediaSource nextSource = sourceFor(next);
+        MediaSource nextSource = sourceFor(screenId, next);
         nextSource.attach(screenId);
         nextSource.start();
 
@@ -1365,11 +1606,7 @@ public final class ScreenManager implements Manager, ScreenMessages {
     private ManagedScreen register(ScreenDefinition definition, World world) {
         ManagedScreen screen = new ManagedScreen(engine, definition, world);
         screens.put(definition.id(), screen);
-        MediaSource source = sources.get(sourceKey(definition.source()));
-        if (source == null) {
-            source = createSource(definition.source());
-            sources.put(sourceKey(definition.source()), source);
-        }
+        MediaSource source = sourceFor(definition.id(), definition.source());
         source.attach(definition.id());
         if (definition.enabled()) {
             source.start();

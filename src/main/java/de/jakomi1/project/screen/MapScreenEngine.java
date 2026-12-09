@@ -1,9 +1,12 @@
 package de.jakomi1.project.screen;
 
+import de.jakomi1.database.table.ScreenTileTable;
 import org.bukkit.NamespacedKey;
 import org.bukkit.map.MapPalette;
 
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Default {@link ScreenEngine} which renders screens into a grid of Minecraft
@@ -17,13 +20,20 @@ import java.util.UUID;
 public final class MapScreenEngine implements ScreenEngine {
 
     private final de.jakomi1.project.ProjectServer server;
+    private final ScreenTileTable tileTable;
     private final NamespacedKey screenKey;
     private final NamespacedKey indexKey;
     private final byte[] palette = new byte[32 * 32 * 32];
     private final byte black;
+    private final Map<String, MapScreenDisplay> displays = new ConcurrentHashMap<>();
 
     public MapScreenEngine(de.jakomi1.project.ProjectServer server) {
+        this(server, null);
+    }
+
+    public MapScreenEngine(de.jakomi1.project.ProjectServer server, ScreenTileTable tileTable) {
         this.server = server;
+        this.tileTable = tileTable;
         this.screenKey = new NamespacedKey(server.plugin(), "screen_tile");
         this.indexKey = new NamespacedKey(server.plugin(), "screen_tile_index");
 
@@ -57,7 +67,10 @@ public final class MapScreenEngine implements ScreenEngine {
         if (world == null) {
             throw new IllegalStateException("world not loaded: " + definition.world());
         }
-        return new MapScreenDisplay(this, server, definition, world, screenKey, indexKey);
+        MapScreenDisplay display = new MapScreenDisplay(this, server, definition, world,
+                screenKey, indexKey, tileTable);
+        displays.put(definition.id(), display);
+        return display;
     }
 
     @Override
@@ -82,7 +95,40 @@ public final class MapScreenEngine implements ScreenEngine {
 
     @Override
     public void dispose(ScreenDisplay display) {
-        asMapDisplay(display).dispose();
+        MapScreenDisplay mapDisplay = asMapDisplay(display);
+        displays.remove(mapDisplay.id(), mapDisplay);
+        mapDisplay.dispose();
+    }
+
+    /**
+     * Removes item frames / displays of this engine which are not tracked by an
+     * active display. Runs on the region thread owning the chunk.
+     */
+    @Override
+    public void cleanupChunk(org.bukkit.Chunk chunk) {
+        if (chunk == null) {
+            return;
+        }
+        for (org.bukkit.entity.Entity entity : chunk.getEntities()) {
+            if (!isScreenEntity(entity)) {
+                continue;
+            }
+            String screenId = entity.getPersistentDataContainer()
+                    .get(screenKey, org.bukkit.persistence.PersistentDataType.STRING);
+            if (screenId == null) {
+                continue;
+            }
+            MapScreenDisplay display = displays.get(screenId);
+            if (display != null && display.tracks(entity.getUniqueId())) {
+                continue;
+            }
+            entity.remove();
+        }
+    }
+
+    private static boolean isScreenEntity(org.bukkit.entity.Entity entity) {
+        return entity instanceof org.bukkit.entity.ItemFrame
+                || entity instanceof org.bukkit.entity.ItemDisplay;
     }
 
     private MapScreenDisplay asMapDisplay(ScreenDisplay display) {

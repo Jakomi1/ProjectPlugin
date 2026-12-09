@@ -18,6 +18,10 @@ public record ScreenSource(SourceType type, String value) {
         return new ScreenSource(SourceType.RTMP, value);
     }
 
+    public static ScreenSource web(String value) {
+        return new ScreenSource(SourceType.WEB, value);
+    }
+
     public static ScreenSource parse(String type, String value) {
         SourceType parsed = SourceType.parse(type);
         return parsed == null ? null : new ScreenSource(parsed, value);
@@ -33,6 +37,7 @@ public record ScreenSource(SourceType type, String value) {
             case MJPEG, URL_IMAGE -> hasScheme("http", "https");
             case VIDEO, IMAGE -> !looksLikeUrl();
             case GIF -> !looksLikeUrl() || hasScheme("http", "https");
+            case WEB -> hasScheme("http", "https");
         };
     }
 
