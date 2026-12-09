@@ -322,13 +322,17 @@ public final class ManagedScreen {
         nextRenderNanos = System.nanoTime() + interval;
 
         if (spawnedViewers.isEmpty()) {
+            // Keep rendering/frames alive so the screen is visible even before viewer tracking catches up.
+            try {
+                currentEngine.spawn(currentDisplay, UUID.nameUUIDFromBytes(("screen:" + definition.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            } catch (Throwable ignored) {
+            }
             lastRenderError = "no-viewer";
             long nowMs = System.currentTimeMillis();
             if (nowMs - lastDebugLogMillis > 5000L) {
                 lastDebugLogMillis = nowMs;
-                org.bukkit.Bukkit.getLogger().info("[Screen] " + definition.id() + " no-viewer desired=" + desiredViewers.size() + " spawned=" + spawnedViewers.size() + " state=hasFrame");
+                ScreenDebug.info("[Screen] " + definition.id() + " no-viewer desired=" + desiredViewers.size() + " spawned=" + spawnedViewers.size() + " state=hasFrame (forcing spawn)");
             }
-            return;
         }
 
         long renderStarted = System.nanoTime();
@@ -340,7 +344,7 @@ public final class ManagedScreen {
             long nowMs = System.currentTimeMillis();
             if (rendered == 1 || nowMs - lastDebugLogMillis > 5000L) {
                 lastDebugLogMillis = nowMs;
-                org.bukkit.Bukkit.getLogger().info("[Screen] " + definition.id() + " rendered=" + rendered + " viewers=" + spawnedViewers.size() + " desired=" + desiredViewers.size());
+                ScreenDebug.info("[Screen] " + definition.id() + " rendered=" + rendered + " viewers=" + spawnedViewers.size() + " desired=" + desiredViewers.size());
             }
         } catch (Throwable throwable) {
             lastRenderError = throwable.getClass().getSimpleName() + ":" + throwable.getMessage();

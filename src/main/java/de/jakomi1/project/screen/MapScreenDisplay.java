@@ -38,6 +38,12 @@ final class MapScreenDisplay implements ScreenDisplay {
     private static final int TILE_PIXELS = 128;
     private static final int TILE_AREA = TILE_PIXELS * TILE_PIXELS;
 
+    private static byte[] filledTile() {
+        byte[] arr = new byte[TILE_AREA];
+        java.util.Arrays.fill(arr, (byte) 34);
+        return arr;
+    }
+
     private final MapScreenEngine engine;
     private final ProjectServer server;
     private final World world;
@@ -54,6 +60,9 @@ final class MapScreenDisplay implements ScreenDisplay {
     private boolean alive = true;
     private boolean framesCleaned;
     private boolean framesSpawned;
+    private long nextEnsureMillis;
+    private int lastEnsureSpawned = -1;
+    private int lastEnsureFailed = -1;
 
     MapScreenDisplay(MapScreenEngine engine, ProjectServer server, ScreenDefinition definition,
                      World world, NamespacedKey screenKey, NamespacedKey indexKey) {
@@ -93,10 +102,10 @@ final class MapScreenDisplay implements ScreenDisplay {
         ensureFrames();
         Player player = Bukkit.getPlayer(viewer);
         if (player == null || !player.isOnline()) {
-            Bukkit.getLogger().info("[Screen] spawn: player offline " + viewer);
+            ScreenDebug.info("[Screen] spawn: player offline " + viewer);
             return;
         }
-        Bukkit.getLogger().info("[Screen] spawn viewer=" + player.getName() + " screen=" + definition.id() + " framesSpawned=" + framesSpawned);
+        ScreenDebug.info("[Screen] spawn viewer=" + player.getName() + " screen=" + definition.id() + " framesSpawned=" + framesSpawned);
         sendAll(player, viewer);
     }
 
@@ -316,9 +325,12 @@ final class MapScreenDisplay implements ScreenDisplay {
         if (currentTiles == null || !alive) {
             return;
         }
-        if (framesSpawned) {
+
+        long now = System.currentTimeMillis();
+        if (now < nextEnsureMillis) {
             return;
         }
+        nextEnsureMillis = now + (framesSpawned ? 1000L : 250L);
 
         if (!framesCleaned) {
             framesCleaned = true;
@@ -345,7 +357,11 @@ final class MapScreenDisplay implements ScreenDisplay {
             }
         }
         framesSpawned = complete;
-        Bukkit.getLogger().info("[Screen] ensureFrames screen=" + definition.id() + " spawned=" + spawned + " failed=" + failed + " complete=" + complete);
+        if (spawned != lastEnsureSpawned || failed != lastEnsureFailed) {
+            lastEnsureSpawned = spawned;
+            lastEnsureFailed = failed;
+            ScreenDebug.info("[Screen] ensureFrames screen=" + definition.id() + " spawned=" + spawned + " failed=" + failed + " complete=" + complete);
+        }
     }
 
     private boolean spawnFrame(Tile tile) {
@@ -362,15 +378,19 @@ final class MapScreenDisplay implements ScreenDisplay {
         }
 
         BlockFace facing = definition.facing();
-        BlockFace visualFacing = facing == null ? BlockFace.NORTH : facing.getOppositeFace();
+        if (facing == null) {
+            facing = BlockFace.NORTH;
+        }
         Location spawnLocation = new Location(world, blockX + 0.5D, blockY + 0.5D, blockZ + 0.5D);
+        BlockFace frameFacing = facing;
 
         try {
-            ItemFrame frame = world.spawn(spawnLocation, org.bukkit.entity.GlowItemFrame.class, created -> {
-                created.setFacingDirection(visualFacing, true);
+            ItemFrame frame = world.spawn(spawnLocation, ItemFrame.class, created -> {
+                created.setFacingDirection(frameFacing, true);
                 created.setRotation(Rotation.NONE);
                 created.setFixed(true);
-                created.setVisible(true);
+                // Invisible frame border: only the map itself is rendered, so tiles connect seamlessly.
+                created.setVisible(false);
                 created.setInvulnerable(true);
                 created.setPersistent(true);
                 created.setItemDropChance(0.0F);
@@ -454,13 +474,14 @@ final class MapScreenDisplay implements ScreenDisplay {
                     List<Entity> entities = new ArrayList<>(world.getNearbyEntities(
                             center, bounds.radiusX(), bounds.radiusY(), bounds.radiusZ()));
                     for (Entity entity : entities) {
-                        if (entity instanceof ItemFrame frame
-                                && definition.id().equals(frame.getPersistentDataContainer()
-                                .get(screenKey, PersistentDataType.STRING))) {
-                            if (Bukkit.isOwnedByCurrentRegion(frame)) {
-                                frame.remove();
+                        boolean taggedScreenEntity = (entity instanceof ItemFrame || entity instanceof org.bukkit.entity.ItemDisplay)
+                                && definition.id().equals(entity.getPersistentDataContainer()
+                                .get(screenKey, PersistentDataType.STRING));
+                        if (taggedScreenEntity) {
+                            if (Bukkit.isOwnedByCurrentRegion(entity)) {
+                                entity.remove();
                             } else {
-                                server.scheduler().runEntity(frame, frame::remove);
+                                server.scheduler().runEntity(entity, entity::remove);
                             }
                         }
                     }
@@ -531,7 +552,7 @@ final class MapScreenDisplay implements ScreenDisplay {
         private final int row;
         private final MapView view;
         private final MapRenderer renderer;
-        private byte[] colors = new byte[TILE_AREA];
+        private byte[] colors = filledTile();
         private byte[] scratch = new byte[TILE_AREA];
         private int version;
         private UUID frameId;

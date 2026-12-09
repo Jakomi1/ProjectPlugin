@@ -61,6 +61,8 @@ public final class ScreenManager implements Manager, ScreenMessages {
     private int maxTotalMaps = 60;
     private double defaultFps = 8;
     private double defaultDistance = 64;
+    private double defaultVolume = 1.0D;
+    private boolean debugLogging;
     private boolean defaultAutoStart = true;
     private boolean defaultPermissionRequired = false;
     private double defaultPlaybackTickSeconds = 1;
@@ -212,7 +214,24 @@ public final class ScreenManager implements Manager, ScreenMessages {
                 world,
                 location,
                 screen.definition().distance(),
-                pcmAudio);
+                applyVolume(pcmAudio, screen.definition().volume()));
+    }
+
+    private static short[] applyVolume(short[] pcmAudio, double volume) {
+        if (pcmAudio == null || volume == 1.0D) {
+            return pcmAudio;
+        }
+        short[] scaled = new short[pcmAudio.length];
+        for (int i = 0; i < pcmAudio.length; i++) {
+            int sample = (int) Math.round(pcmAudio[i] * volume);
+            if (sample > Short.MAX_VALUE) {
+                sample = Short.MAX_VALUE;
+            } else if (sample < Short.MIN_VALUE) {
+                sample = Short.MIN_VALUE;
+            }
+            scaled[i] = (short) sample;
+        }
+        return scaled;
     }
 
     /**
@@ -440,6 +459,8 @@ public final class ScreenManager implements Manager, ScreenMessages {
                 .append(Component.text(definition.width() + "x" + definition.height(), NamedTextColor.WHITE))
                 .append(Component.text(" | FPS: ", NamedTextColor.GOLD))
                 .append(Component.text(String.format(Locale.ROOT, "%.1f", definition.fps()), NamedTextColor.WHITE))
+                .append(Component.text(" | Volume: ", NamedTextColor.GOLD))
+                .append(Component.text(String.format(Locale.ROOT, "%.2f", definition.volume()), NamedTextColor.WHITE))
                 .append(Component.text(" | Source: ", NamedTextColor.GOLD))
                 .append(Component.text(source == null ? "none" : source.source().displayValue(), NamedTextColor.WHITE));
     }
@@ -480,7 +501,8 @@ public final class ScreenManager implements Manager, ScreenMessages {
                 facing,
                 defaultAutoStart,
                 defaultPermissionRequired,
-                ""
+                "",
+                defaultVolume
         );
 
         ManagedScreen screen = register(definition, world);
@@ -516,7 +538,8 @@ public final class ScreenManager implements Manager, ScreenMessages {
                 facing,
                 source.enabled(),
                 source.permissionRequired(),
-                source.playlist()
+                source.playlist(),
+                source.volume()
         );
         if (!ScreenPolicy.isSizeAllowed(clone.location(), clone.secondCorner(), clone.facing(), maxScreenWidth, maxScreenHeight, maxTotalMaps)) {
             return false;
@@ -648,6 +671,49 @@ public final class ScreenManager implements Manager, ScreenMessages {
         }
         screen.updateDefinition(screen.definition().withDistance(distance));
         return true;
+    }
+
+    /**
+     * Sets the playback volume of a single screen. {@code 1.0} keeps the source
+     * volume, values below {@code 1.0} make the audio quieter.
+     */
+    public boolean setScreenVolume(String id, double volume) {
+        ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
+        if (screen == null || !Double.isFinite(volume) || volume < 0.0D || volume > 2.0D) {
+            return false;
+        }
+        screen.updateDefinition(screen.definition().withVolume(volume));
+        return true;
+    }
+
+    /**
+     * Default volume applied to newly created screens. Existing screens keep
+     * their own value until {@link #setScreenVolume(String, double)} changes it.
+     */
+    public ScreenManager defaultVolume(double volume) {
+        if (Double.isFinite(volume)) {
+            this.defaultVolume = Math.max(0.0D, Math.min(2.0D, volume));
+        }
+        return this;
+    }
+
+    public double defaultVolume() {
+        return defaultVolume;
+    }
+
+    /**
+     * Enables or disables the verbose {@code [Screen]} debug output on the console.
+     * Errors and warnings are always printed, only the periodic status lines are
+     * affected. Disabled by default.
+     */
+    public ScreenManager debugLogging(boolean value) {
+        this.debugLogging = value;
+        ScreenDebug.enabled(value);
+        return this;
+    }
+
+    public boolean debugLogging() {
+        return debugLogging;
     }
 
     /**

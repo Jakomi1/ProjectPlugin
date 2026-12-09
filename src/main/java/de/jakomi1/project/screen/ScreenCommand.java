@@ -29,7 +29,7 @@ public final class ScreenCommand implements CustomCommand {
     );
 
     private static final List<String> SET_PROPERTIES =
-            List.of("url", "fps", "distance", "enabled", "permission");
+            List.of("url", "fps", "distance", "volume", "enabled", "permission");
 
     private final ScreenManager manager;
 
@@ -527,6 +527,10 @@ public final class ScreenCommand implements CustomCommand {
             case "distance" -> {
                 Double value = parseDouble(args[3]);
                 changed = value != null && manager.setScreenDistance(id, value);
+            }
+            case "volume" -> {
+                Double value = parseDouble(args[3]);
+                changed = value != null && manager.setScreenVolume(id, value);
             }
             case "enabled" -> {
                 Boolean value = parseBoolean(args[3]);

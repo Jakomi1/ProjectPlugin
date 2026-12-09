@@ -24,7 +24,8 @@ public record ScreenDefinition(
         BlockFace facing,
         boolean enabled,
         boolean permissionRequired,
-        String playlist
+        String playlist,
+        double volume
 ) {
 
     private static final Pattern VALID_ID = Pattern.compile("[a-z0-9_-]{1,32}");
@@ -37,6 +38,7 @@ public record ScreenDefinition(
         playlist = normalizeId(playlist);
         fps = Math.max(0.1, Math.min(20, fps));
         distance = Math.max(8, distance);
+        volume = Double.isFinite(volume) ? Math.max(0.0, Math.min(2.0, volume)) : 1.0;
     }
 
     static String normalizeId(String value) {
@@ -49,32 +51,41 @@ public record ScreenDefinition(
 
     public ScreenDefinition withSource(ScreenSource value) {
         return new ScreenDefinition(id, value, fps, distance, world, location,
-                width, height, facing, enabled, permissionRequired, playlist);
+                width, height, facing, enabled, permissionRequired, playlist, volume);
     }
 
     public ScreenDefinition withFps(double value) {
         return new ScreenDefinition(id, source, value, distance, world, location,
-                width, height, facing, enabled, permissionRequired, playlist);
+                width, height, facing, enabled, permissionRequired, playlist, volume);
     }
 
     public ScreenDefinition withDistance(double value) {
         return new ScreenDefinition(id, source, fps, value, world, location,
-                width, height, facing, enabled, permissionRequired, playlist);
+                width, height, facing, enabled, permissionRequired, playlist, volume);
     }
 
     public ScreenDefinition withEnabled(boolean value) {
         return new ScreenDefinition(id, source, fps, distance, world, location,
-                width, height, facing, value, permissionRequired, playlist);
+                width, height, facing, value, permissionRequired, playlist, volume);
     }
 
     public ScreenDefinition withPermissionRequired(boolean value) {
         return new ScreenDefinition(id, source, fps, distance, world, location,
-                width, height, facing, enabled, value, playlist);
+                width, height, facing, enabled, value, playlist, volume);
     }
 
     public ScreenDefinition withPlaylist(String value) {
         return new ScreenDefinition(id, source, fps, distance, world, location,
-                width, height, facing, enabled, permissionRequired, value);
+                width, height, facing, enabled, permissionRequired, value, volume);
+    }
+
+    /**
+     * Returns a copy with a new playback volume. {@code 1.0} is the source volume,
+     * smaller values are quieter and {@code 0.0} mutes the screen.
+     */
+    public ScreenDefinition withVolume(double value) {
+        return new ScreenDefinition(id, source, fps, distance, world, location,
+                width, height, facing, enabled, permissionRequired, playlist, value);
     }
 
     /**
@@ -83,7 +94,7 @@ public record ScreenDefinition(
      */
     public ScreenDefinition withGeometry(String world, BlockVector location, int width, int height, BlockFace facing) {
         return new ScreenDefinition(id, source, fps, distance, world, location,
-                width, height, facing, enabled, permissionRequired, playlist);
+                width, height, facing, enabled, permissionRequired, playlist, volume);
     }
 
     public boolean hasSameDisplayGeometry(ScreenDefinition other) {
@@ -108,7 +119,8 @@ public record ScreenDefinition(
                 facing,
                 other.enabled,
                 other.permissionRequired,
-                other.playlist
+                other.playlist,
+                other.volume
         );
     }
 
@@ -141,7 +153,8 @@ public record ScreenDefinition(
                 facing == null ? "" : facing.name(),
                 Boolean.toString(enabled),
                 Boolean.toString(permissionRequired),
-                playlist);
+                playlist,
+                Double.toString(volume));
     }
 
     /**
@@ -176,6 +189,9 @@ public record ScreenDefinition(
                     ? BlockFace.NORTH
                     : BlockFace.valueOf(parts[11]);
 
+            // Older rows do not contain the volume field, so default to 1.0.
+            double volume = parts.length >= 16 ? Double.parseDouble(parts[15]) : 1.0D;
+
             return new ScreenDefinition(
                     parts[0],
                     new ScreenSource(type, parts[2]),
@@ -188,7 +204,8 @@ public record ScreenDefinition(
                     face,
                     Boolean.parseBoolean(parts[12]),
                     Boolean.parseBoolean(parts[13]),
-                    parts[14]);
+                    parts[14],
+                    volume);
         } catch (RuntimeException exception) {
             return null;
         }
