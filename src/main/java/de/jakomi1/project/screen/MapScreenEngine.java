@@ -4,6 +4,7 @@ import de.jakomi1.database.table.ScreenTileTable;
 import org.bukkit.NamespacedKey;
 import org.bukkit.map.MapPalette;
 
+import java.awt.Color;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +32,7 @@ public final class MapScreenEngine implements ScreenEngine {
         this(server, null);
     }
 
+    @SuppressWarnings({"deprecation", "removal"}) // MapPalette.matchColor is the only available lookup in this server API.
     public MapScreenEngine(de.jakomi1.project.ProjectServer server, ScreenTileTable tileTable) {
         this.server = server;
         this.tileTable = tileTable;
@@ -42,9 +44,9 @@ public final class MapScreenEngine implements ScreenEngine {
             int green = ((index >> 5) & 31) << 3;
             int blue = (index & 31) << 3;
             // Use the centre of each 5 bit bucket so the lookup stays stable.
-            palette[index] = MapPalette.matchColor(red | 4, green | 4, blue | 4);
+            palette[index] = MapPalette.matchColor(new Color(red | 4, green | 4, blue | 4));
         }
-        this.black = MapPalette.matchColor(0, 0, 0);
+        this.black = MapPalette.matchColor(Color.BLACK);
     }
 
     byte black() {

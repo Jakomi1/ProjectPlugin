@@ -64,24 +64,9 @@ public final class MapBrowserManager implements Manager {
 
     @Override
     public MapBrowserManager enable() {
-        if (enabled) {
-            return this;
-        }
-
-        enabled = true;
-
-        if (!tableRegistered) {
-            tableRegistered = true;
-            browserTable.register(server.plugin());
-        }
-
-        migrateLegacyDisplays();
-        rebuildDisplayIds();
-
-        registerCommand(new MapBrowserCommand(this));
-
-        server.plugin().getLogger().info("MapBrowser aktiviert.");
-
+        // The standalone map browser command/display system is intentionally
+        // disabled. Browser rendering is provided through the screen system.
+        enabled = false;
         return this;
     }
 
@@ -110,7 +95,7 @@ public final class MapBrowserManager implements Manager {
 
     @Override
     public boolean defaultState() {
-        return true;
+        return false;
     }
 
     public ProjectServer server() {

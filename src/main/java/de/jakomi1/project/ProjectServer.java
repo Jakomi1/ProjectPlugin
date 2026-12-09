@@ -178,8 +178,7 @@ public class ProjectServer {
                 joinManager,
                 interactManager,
                 betterBanManager,
-                screenManager,
-                mapBrowserManager
+                screenManager
         );
 
         this.installSoundBridge();
