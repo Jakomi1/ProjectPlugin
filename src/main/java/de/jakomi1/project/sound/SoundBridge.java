@@ -32,6 +32,17 @@ public interface SoundBridge {
     boolean playScreenAudio(UUID screenId, World world, BlockVector location, double distance, short[] pcmAudio);
 
     /**
+     * Starts (or feeds) the spatial audio stream of a screen at an exact world
+     * position. Default keeps compatibility with block-based callers.
+     */
+    default boolean playScreenAudio(UUID screenId, World world, double x, double y, double z,
+                                    double distance, short[] pcmAudio) {
+        return playScreenAudio(screenId, world,
+                new BlockVector((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)),
+                distance, pcmAudio);
+    }
+
+    /**
      * Sends opus encoded browser audio to a single player.
      *
      * @param playerId unique id of the listening player

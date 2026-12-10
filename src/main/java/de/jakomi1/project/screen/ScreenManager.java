@@ -227,7 +227,8 @@ public final class ScreenManager implements Manager, ScreenMessages {
         }
 
         World world = resolveWorld(screen);
-        BlockVector location = screen.definition().location();
+        ScreenDefinition definition = screen.definition();
+        BlockVector location = definition.location();
         if (world == null || location == null) {
             return false;
         }
@@ -237,12 +238,34 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return false;
         }
 
+        double[] center = screenAudioCenter(definition);
         return bridge.playScreenAudio(
                 screenAudioId(screen.id()),
                 world,
-                location,
-                screen.definition().distance(),
-                applyVolume(pcmAudio, screen.definition().volume()));
+                center[0], center[1], center[2],
+                definition.distance(),
+                applyVolume(pcmAudio, definition.volume()));
+    }
+
+    private static double[] screenAudioCenter(ScreenDefinition definition) {
+        BlockVector topLeft = definition.location();
+        double x = topLeft.getBlockX() + 0.5D;
+        double y = topLeft.getBlockY() + 0.5D - ((definition.height() - 1) / 2.0D);
+        double z = topLeft.getBlockZ() + 0.5D;
+
+        BlockFace facing = definition.facing() == null ? BlockFace.NORTH : definition.facing();
+        double colCenter = (definition.width() - 1) / 2.0D;
+        switch (facing) {
+            case EAST -> z = topLeft.getBlockZ() + 0.5D - colCenter;
+            case WEST -> z = topLeft.getBlockZ() + 0.5D + colCenter;
+            case NORTH -> x = topLeft.getBlockX() + 0.5D - colCenter;
+            case SOUTH -> x = topLeft.getBlockX() + 0.5D + colCenter;
+            default -> {
+                // Unknown facing: keep top-left block center as safe fallback.
+            }
+        }
+
+        return new double[] {x, y, z};
     }
 
     private static short[] applyVolume(short[] pcmAudio, double volume) {

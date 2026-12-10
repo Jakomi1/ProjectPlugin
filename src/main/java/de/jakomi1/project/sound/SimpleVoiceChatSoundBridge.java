@@ -76,23 +76,33 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
 
     @Override
     public boolean playScreenAudio(UUID screenId, World world, BlockVector location, double distance, short[] pcmAudio) {
-        if (closed.get() || api == null || screenId == null || world == null || location == null) {
+        if (location == null) {
+            return false;
+        }
+        return playScreenAudio(screenId, world,
+                location.getBlockX() + 0.5D,
+                location.getBlockY() + 0.5D,
+                location.getBlockZ() + 0.5D,
+                distance, pcmAudio);
+    }
+
+    @Override
+    public boolean playScreenAudio(UUID screenId, World world, double x, double y, double z,
+                                    double distance, short[] pcmAudio) {
+        if (closed.get() || api == null || screenId == null || world == null) {
             return false;
         }
 
         ScreenStream stream = screens.get(screenId);
 
         if (stream == null) {
-            stream = createStream(screenId, world, location, distance);
+            stream = createStream(screenId, world, x, y, z, distance);
             if (stream == null) {
                 return false;
             }
             screens.put(screenId, stream);
         } else {
-            Position position = api.createPosition(
-                    location.getBlockX() + 0.5D,
-                    location.getBlockY() + 0.5D,
-                    location.getBlockZ() + 0.5D);
+            Position position = api.createPosition(x, y, z);
             stream.updateLocation(position, (float) Math.max(1.0D, distance));
         }
 
@@ -103,17 +113,14 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
         return true;
     }
 
-    private ScreenStream createStream(UUID screenId, World world, BlockVector location, double distance) {
+    private ScreenStream createStream(UUID screenId, World world, double x, double y, double z, double distance) {
         try {
             ServerLevel level = api.fromServerLevel(world);
             if (level == null) {
                 return null;
             }
 
-            Position position = api.createPosition(
-                    location.getBlockX() + 0.5D,
-                    location.getBlockY() + 0.5D,
-                    location.getBlockZ() + 0.5D);
+            Position position = api.createPosition(x, y, z);
 
             LocationalAudioChannel channel = api.createLocationalAudioChannel(screenId, level, position);
             if (channel == null) {
