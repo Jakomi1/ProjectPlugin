@@ -232,7 +232,12 @@ public final class ScreenManager implements Manager, ScreenMessages {
             return false;
         }
 
-        return activeSoundBridge().playScreenAudio(
+        SoundBridge bridge = activeSoundBridge();
+        if (bridge == NoopSoundBridge.INSTANCE) {
+            return false;
+        }
+
+        return bridge.playScreenAudio(
                 screenAudioId(screen.id()),
                 world,
                 location,

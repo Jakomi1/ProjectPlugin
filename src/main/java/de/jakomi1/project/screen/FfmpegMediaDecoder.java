@@ -134,7 +134,8 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
                     }
                     audioThread.start();
                 } catch (Throwable throwable) {
-                    // Audio is optional: a video without audio must still play.
+                    // Audio is optional: keep video playing, but record why audio is missing.
+                    lastError = "audio-start:" + throwable.getClass().getSimpleName();
                     destroy(audio);
                     audio = null;
                     audioProcess = null;
@@ -323,22 +324,36 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
         }
 
         byte[] bytes = new byte[AUDIO_BYTES];
+        boolean publishedAny = false;
         try (InputStream input = process.getInputStream()) {
             while (running.get()) {
                 if (!readFully(input, bytes)) {
-                    if (running.get() && "none".equals(lastError)) {
-                        lastError = "audio stream ended";
+                    if (running.get()) {
+                        if ("none".equals(lastError)) {
+                            lastError = "audio stream ended";
+                        }
+                        // If audio worked before, restart the whole decoder instead of
+                        // continuing muted forever.
+                        if (publishedAny) {
+                            destroy(videoProcess);
+                        }
                     }
                     return;
                 }
                 short[] samples = new short[AUDIO_SAMPLES];
                 ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
                 mediaSource.publishAudio(samples);
+                publishedAny = true;
             }
         } catch (Throwable ignored) {
-            // Audio ends with the video process; this is not a playback failure.
-            if (running.get() && "none".equals(lastError)) {
-                lastError = "audio: " + ignored.getClass().getSimpleName();
+            // Expose audio failures for diagnosis and force a clean restart.
+            if (running.get()) {
+                if ("none".equals(lastError)) {
+                    lastError = "audio: " + ignored.getClass().getSimpleName();
+                }
+                if (publishedAny) {
+                    destroy(videoProcess);
+                }
             }
         }
     }
