@@ -1,0 +1,16 @@
+name: CrystalReload
+version: "${version}"
+main: de.jakomi1.crystalreload.CrystalReloadPlugin
+api-version: "1.21"
+author: Jakomi1
+description: External reload controller plugin (keeps player freeze active while other plugins reload).
+
+commands:
+  reload:
+    description: Lädt ein Plugin sicher neu (mit Freeze/Countdown).
+    usage: /reload <PluginName> <announceTitle:true|false> <freezePlayers:true|false>
+    permission: crystalreload.reload
+
+permissions:
+  crystalreload.reload:
+    default: op

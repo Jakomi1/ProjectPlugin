@@ -69,6 +69,15 @@ tasks {
     }
 }
 
+tasks.processResources {
+    val reloadPluginJar = project(":reload-plugin").tasks.named("shadowJar")
+    dependsOn(reloadPluginJar)
+    from(reloadPluginJar) {
+        into("embedded")
+        rename { "CrystalReload.jar" }
+    }
+}
+
 publishing {
     publications {
         create<MavenPublication>("mavenJava") {

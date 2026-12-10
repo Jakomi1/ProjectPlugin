@@ -22,6 +22,7 @@ import de.jakomi1.permission.RoleManager;
 import de.jakomi1.project.ping.ServerPing;
 import de.jakomi1.project.playtime.PlaytimeManager;
 import de.jakomi1.project.report.ReportManager;
+import de.jakomi1.project.reload.ReloadManager;
 import de.jakomi1.project.respawn.RespawnManager;
 import de.jakomi1.project.silent.SilentManager;
 import de.jakomi1.project.worldcycle.WorldCycleManager;
@@ -94,6 +95,7 @@ public class ProjectServer {
     private final BetterBanManager betterBanManager;
     private final MapBrowserManager mapBrowserManager;
     private final ScreenManager screenManager;
+    private final ReloadManager reloadManager;
 
     private SoundBridge soundBridge;
     private SoundBridgeInstaller soundBridgeInstaller;
@@ -153,6 +155,7 @@ public class ProjectServer {
         this.mapBrowserManager = new MapBrowserManager(this);
         this.screenManager = new ScreenManager(this);
         this.screenManager.engine(new MapScreenEngine(this, this.screenManager.tileTable()));
+        this.reloadManager = new ReloadManager(this);
 
         this.autoManagers = List.of(
                 dialogManager,
@@ -178,7 +181,8 @@ public class ProjectServer {
                 joinManager,
                 interactManager,
                 betterBanManager,
-                screenManager
+                screenManager,
+                reloadManager
         );
 
         this.installSoundBridge();
@@ -344,6 +348,10 @@ public class ProjectServer {
         return screenManager;
     }
 
+    public ReloadManager reload() {
+        return reloadManager;
+    }
+
     /**
      * @return the sound bridge, or {@code null} if Simple Voice Chat is unavailable
      */
@@ -490,7 +498,8 @@ public class ProjectServer {
                 interactManager,
                 betterBanManager,
                 mapBrowserManager,
-                screenManager
+                screenManager,
+                reloadManager
         )) {
             if (manager.isEnabled()) {
                 manager.disable();
