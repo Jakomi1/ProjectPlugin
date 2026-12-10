@@ -38,6 +38,7 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
     private final VoicechatServerApi api;
     private final VolumeCategory category;
     private final Map<UUID, ScreenStream> screens = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> failedScreens = new ConcurrentHashMap<>();
     private final Map<UUID, AudioSender> browserSenders = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
     private final AtomicBoolean closed = new AtomicBoolean();
@@ -96,14 +97,31 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
         ScreenStream stream = screens.get(screenId);
 
         if (stream == null) {
+            long now = System.currentTimeMillis();
+            Long failedAt = failedScreens.get(screenId);
+            if (failedAt != null && (now - failedAt) < 5000L) {
+                return false; // avoid spamming failed stream creation every frame
+            }
+
             stream = createStream(screenId, world, x, y, z, distance);
             if (stream == null) {
+                failedScreens.put(screenId, now);
+                org.bukkit.Bukkit.getLogger().warning("[ScreenAudio] Could not create voice chat stream for screen "
+                        + screenId + " at " + world.getName() + " " + x + "," + y + "," + z);
                 return false;
             }
+            failedScreens.remove(screenId);
             screens.put(screenId, stream);
+            org.bukkit.Bukkit.getLogger().info("[ScreenAudio] Voice chat stream created for screen " + screenId
+                    + " at " + world.getName() + " " + String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", x, y, z)
+                    + " distance=" + distance);
         } else {
-            Position position = api.createPosition(x, y, z);
-            stream.updateLocation(position, (float) Math.max(1.0D, distance));
+            try {
+                Position position = api.createPosition(x, y, z);
+                stream.updateLocation(position, (float) Math.max(1.0D, distance));
+            } catch (Throwable ignored) {
+                // keep streaming audio even if position update fails
+            }
         }
 
         if (pcmAudio != null) {
@@ -117,6 +135,7 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
         try {
             ServerLevel level = api.fromServerLevel(world);
             if (level == null) {
+                org.bukkit.Bukkit.getLogger().warning("[ScreenAudio] fromServerLevel returned null for world " + world.getName());
                 return null;
             }
 
@@ -124,6 +143,7 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
 
             LocationalAudioChannel channel = api.createLocationalAudioChannel(screenId, level, position);
             if (channel == null) {
+                org.bukkit.Bukkit.getLogger().warning("[ScreenAudio] createLocationalAudioChannel returned null");
                 return null;
             }
 
@@ -140,6 +160,7 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
 
             OpusEncoder encoder = api.createEncoder();
             if (encoder == null) {
+                org.bukkit.Bukkit.getLogger().warning("[ScreenAudio] createEncoder returned null");
                 return null;
             }
 
@@ -147,13 +168,16 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
             AudioPlayer player = api.createAudioPlayer(channel, encoder, stream::nextFrame);
             if (player == null) {
                 encoder.close();
+                org.bukkit.Bukkit.getLogger().warning("[ScreenAudio] createAudioPlayer returned null");
                 return null;
             }
 
             stream.player = player;
             player.startPlaying();
             return stream;
-        } catch (Throwable ignored) {
+        } catch (Throwable throwable) {
+            org.bukkit.Bukkit.getLogger().warning("[ScreenAudio] Failed to create stream: "
+                    + throwable.getClass().getName() + ": " + throwable.getMessage());
             return null;
         }
     }
@@ -235,6 +259,7 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
         if (screenId == null) {
             return false;
         }
+        failedScreens.remove(screenId);
         ScreenStream stream = screens.remove(screenId);
         if (stream != null) {
             stream.stop();
@@ -291,6 +316,7 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
         private final OpusEncoder encoder;
         private final ConcurrentLinkedQueue<short[]> frames = new ConcurrentLinkedQueue<>();
         private final AtomicBoolean running = new AtomicBoolean(true);
+        private final AtomicBoolean loggedFirstFrame = new AtomicBoolean(false);
         private volatile AudioPlayer player;
 
         private ScreenStream(LocationalAudioChannel channel, OpusEncoder encoder) {
@@ -309,6 +335,9 @@ public final class SimpleVoiceChatSoundBridge implements SoundBridge {
                 frames.poll();
             }
             frames.offer(normalized);
+            if (loggedFirstFrame.compareAndSet(false, true)) {
+                org.bukkit.Bukkit.getLogger().info("[ScreenAudio] First audio frame queued for screen channel.");
+            }
         }
 
         private void updateLocation(Position position, float distance) {

@@ -220,6 +220,8 @@ public final class ScreenManager implements Manager, ScreenMessages {
      * @param pcmAudio mono 48kHz 16 bit frame, or {@code null} to keep the stream alive
      * @return {@code true} if the frame was accepted
      */
+    private volatile long lastNoBridgeWarn;
+
     public boolean sendScreenAudio(String id, short[] pcmAudio) {
         ManagedScreen screen = screens.get(ScreenDefinition.normalizeId(id));
         if (screen == null) {
@@ -235,6 +237,11 @@ public final class ScreenManager implements Manager, ScreenMessages {
 
         SoundBridge bridge = activeSoundBridge();
         if (bridge == NoopSoundBridge.INSTANCE) {
+            long now = System.currentTimeMillis();
+            if (now - lastNoBridgeWarn > 5000L) {
+                lastNoBridgeWarn = now;
+                server.plugin().getLogger().warning("[ScreenAudio] No voice chat bridge available - screen audio cannot play.");
+            }
             return false;
         }
 

@@ -1,5 +1,7 @@
 package de.jakomi1.project.screen;
 
+import org.bukkit.Bukkit;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -411,8 +413,17 @@ public final class FfmpegMediaDecoder implements MediaDecoder {
         lastError = message == null ? "error" : message;
         running.set(false);
         mediaSource.fail(lastError);
+        Bukkit.getLogger().warning("[Screen] Decoder failed for " + safeName() + ": " + lastError);
         destroy(videoProcess);
         destroy(audioProcess);
+    }
+
+    private String safeName() {
+        try {
+            return mediaSource == null || mediaSource.source() == null ? "unknown" : mediaSource.source().displayValue();
+        } catch (Throwable ignored) {
+            return "unknown";
+        }
     }
 
     private void destroy(Process process) {
