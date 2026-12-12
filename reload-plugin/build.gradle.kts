@@ -30,7 +30,7 @@ tasks.withType<JavaCompile>().configureEach {
 tasks {
     jar { enabled = false }
     shadowJar {
-        archiveBaseName.set("CrystalReload")
+        archiveBaseName.set("ReloadPlugin")
         archiveVersion.set("")
         archiveClassifier.set("")
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE

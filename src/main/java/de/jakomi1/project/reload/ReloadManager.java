@@ -62,17 +62,17 @@ public final class ReloadManager implements Manager {
     }
 
     /**
-     * Kopiert/aktualisiert das gebündelte CrystalReload-Nebenplugin nach plugins/.
+     * Kopiert/aktualisiert das gebündelte ReloadPlugin-Nebenplugin nach plugins/.
      * Es wird bewusst NICHT entfernt (auch nicht bei disable).
      */
     public void installOrUpdateSidePlugin() {
-        final String resourcePath = "embedded/CrystalReload.jar";
+        final String resourcePath = "embedded/ReloadPlugin.jar";
         File pluginsDir = pluginsDirectory();
         if (pluginsDir == null) {
             server.plugin().getLogger().warning("[ReloadManager] plugins-Ordner nicht gefunden, CrystalReload kann nicht installiert werden.");
             return;
         }
-        File target = new File(pluginsDir, "CrystalReload.jar");
+        File target = new File(pluginsDir, "ReloadPlugin.jar");
 
         try (InputStream in = server.plugin().getClass().getClassLoader().getResourceAsStream(resourcePath)) {
             if (in == null) {
@@ -87,17 +87,17 @@ public final class ReloadManager implements Manager {
             }
 
             Files.createDirectories(pluginsDir.toPath());
-            Path tmp = new File(pluginsDir, "CrystalReload.jar.tmp").toPath();
+            Path tmp = new File(pluginsDir, "ReloadPlugin.jar.tmp").toPath();
             Files.write(tmp, bytes);
             try {
                 Files.move(tmp, target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException ignored) {
                 Files.move(tmp, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
-            server.plugin().getLogger().info("[ReloadManager] CrystalReload-Nebenplugin installiert/aktualisiert: " + target.getAbsolutePath());
+            server.plugin().getLogger().info("[ReloadManager] ReloadPlugin-Nebenplugin installiert/aktualisiert: " + target.getAbsolutePath());
             ensureSidePluginLoaded(target);
         } catch (Throwable t) {
-            server.plugin().getLogger().log(Level.WARNING, "[ReloadManager] CrystalReload-Nebenplugin konnte nicht installiert/aktualisiert werden: " + t.getMessage(), t);
+            server.plugin().getLogger().log(Level.WARNING, "[ReloadManager] ReloadPlugin-Nebenplugin konnte nicht installiert/aktualisiert werden: " + t.getMessage(), t);
         }
     }
 
@@ -112,7 +112,7 @@ public final class ReloadManager implements Manager {
 
     private void ensureSidePluginLoaded(File jar) {
         try {
-            Plugin existing = Bukkit.getPluginManager().getPlugin("CrystalReload");
+            Plugin existing = Bukkit.getPluginManager().getPlugin("ReloadPlugin");
             if (existing != null) {
                 if (!existing.isEnabled()) {
                     Bukkit.getPluginManager().enablePlugin(existing);
@@ -123,10 +123,10 @@ public final class ReloadManager implements Manager {
             Plugin loaded = Bukkit.getPluginManager().loadPlugin(jar);
             if (loaded != null) {
                 Bukkit.getPluginManager().enablePlugin(loaded);
-                server.plugin().getLogger().info("[ReloadManager] CrystalReload-Nebenplugin geladen.");
+                server.plugin().getLogger().info("[ReloadManager] ReloadPlugin-Nebenplugin geladen.");
             }
         } catch (Throwable t) {
-            server.plugin().getLogger().log(Level.WARNING, "[ReloadManager] CrystalReload-Nebenplugin konnte nicht geladen werden (wird ggf. beim nächsten Start aktiv): " + t.getMessage(), t);
+            server.plugin().getLogger().log(Level.WARNING, "[ReloadManager] ReloadPlugin-Nebenplugin konnte nicht geladen werden (wird ggf. beim nächsten Start aktiv): " + t.getMessage(), t);
         }
     }
 

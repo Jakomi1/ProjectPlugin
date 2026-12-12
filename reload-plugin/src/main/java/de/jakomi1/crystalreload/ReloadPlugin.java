@@ -2,7 +2,7 @@ package de.jakomi1.crystalreload;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
-public final class CrystalReloadPlugin extends JavaPlugin {
+public final class ReloadPlugin extends JavaPlugin {
 
     private ReloadManager reloadManager;
 
@@ -20,7 +20,7 @@ public final class CrystalReloadPlugin extends JavaPlugin {
             getLogger().severe("Command 'reload' nicht in paper-plugin.yml gefunden.");
         }
 
-        getLogger().info("CrystalReload aktiviert. /reload <Plugin> <announceTitle:true|false> <freezePlayers:true|false>");
+        getLogger().info("ReloadPlugin aktiviert. /reload <Plugin> <announceTitle:true|false> <freezePlayers:true|false>");
     }
 
     @Override

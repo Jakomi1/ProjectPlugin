@@ -74,7 +74,7 @@ tasks.processResources {
     dependsOn(reloadPluginJar)
     from(reloadPluginJar) {
         into("embedded")
-        rename { "CrystalReload.jar" }
+        rename { "ReloadPlugin.jar" }
     }
 }
 

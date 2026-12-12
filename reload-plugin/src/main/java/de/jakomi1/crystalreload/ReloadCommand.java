@@ -27,17 +27,17 @@ public final class ReloadCommand implements CommandExecutor, TabCompleter {
 
     private static final int COUNTDOWN_SECONDS = 5;
 
-    private final CrystalReloadPlugin plugin;
+    private final ReloadPlugin plugin;
     private final ReloadManager manager;
 
-    public ReloadCommand(CrystalReloadPlugin plugin, ReloadManager manager) {
+    public ReloadCommand(ReloadPlugin plugin, ReloadManager manager) {
         this.plugin = plugin;
         this.manager = manager;
     }
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        if (!sender.hasPermission("crystalreload.reload")) {
+        if (!sender.hasPermission("projectplugin.reload")) {
             sender.sendMessage(Component.text("Dazu hast du keine Berechtigung.", NamedTextColor.RED));
             return true;
         }
@@ -70,7 +70,7 @@ public final class ReloadCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (target == plugin) {
-            sender.sendMessage(Component.text("CrystalReload kann sich nicht selbst hot-reloaden.", NamedTextColor.RED));
+            sender.sendMessage(Component.text("ReloadPlugin kann sich nicht selbst hot-reloaden.", NamedTextColor.RED));
             return true;
         }
 
@@ -172,7 +172,7 @@ public final class ReloadCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
-        if (!sender.hasPermission("crystalreload.reload")) return List.of();
+        if (!sender.hasPermission("projectplugin.reload")) return List.of();
         if (args.length == 1) {
             String prefix = args[0].toLowerCase(Locale.ROOT);
             return Arrays.stream(Bukkit.getPluginManager().getPlugins())
